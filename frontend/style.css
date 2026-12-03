@@ -10,3 +10,128 @@ body {
     color: #30244F;
     line-height: 1.6;
 }
+
+header {
+    background-color: white;
+    padding: 20px 6%;
+    box-shadow: 0 3px 12px rgba(48, 36, 79, 0.08);
+}
+
+nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+nav h1 {
+    font-size: 28px;
+    color: #6845C5;
+} 
+
+nav ul {
+    display: flex;
+    list-style: none;
+    gap: 35px;
+}
+
+nav a {
+    text-decoration: none;
+    color: #30244F;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+nav :hover {
+    color: #8057D6;
+}
+
+#acceuil {
+    text-align: center;
+    padding: 65px 20px;
+    background: linear-gradient(135deg, #E8DEFF, #F7F4FF);
+}
+
+#acceuil h2 {
+    font-size: 38px;
+    color: #49317F;
+    margin-bottom: 15px;
+}
+
+#accueil p {
+    font-size: 18px;
+    color: #65577F;
+}
+
+#traduction { 
+    display: flex; 
+    gap: 25px;
+    padding: 35px 6%;   
+    align-items: stretch;
+}
+
+#camera, #resultat {
+    background-color: white;
+    border-radius: 18px;
+    padding: 25px;
+    box-shadow: 0 4px 15px rgba(48, 36, 79, 0.08);
+    flex: 1;
+}
+
+#camera h3, #resultat h3 {
+    font-size: 22px;
+    margin-bottom: 20px;
+    color: #6845C5;
+}
+
+#video-container {
+    background-color: #30244F;
+    color: white;
+
+    min-height: 300px;
+    display: flex;
+    justify-content: center;
+
+    align-items: center;
+    border-radius: 12px;
+    text-align: center;
+}
+
+#mot-reconnu {
+    background-color: #EEE7FF;
+    border-radius: 12px;
+    padding: 45px 15px;
+    margin-bottom: 20px;
+
+    text-align: center;
+    font-size: 28px;
+    font-weight: bold;
+    color: #6845C5;
+}
+
+#probabilite {
+    font-size: 17px;
+    text-align: center;
+    color: #65577F;
+}
+
+#historique {
+    margin: 10px 6% 35px;
+    padding: 25px;
+    border-radius: 18px;
+    background-color: white;
+    box-shadow: 0 4px 15px rgba(48, 36, 79, 0.08);
+}
+
+#historique h2 {
+    color: #6845C5;
+    margin-bottom: 15px;
+}
+
+#liste-traductions {
+    list-style: none;
+}
+
+#liste-traductions li {
+    padding: 12px;
+    border-bottom: 1px solid #E8DEFF;
+}
