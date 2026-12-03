@@ -162,3 +162,23 @@ footer {
 
 /*Cette partie de CSS sera pour adapter le site au telephone portable*/
 
+@media screen and (max-width: 768px) {
+    nav {
+        flex-direction: column;
+        gap: 15px;
+    }
+    nav ul {
+        gap: 15px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    #accueil h2 {
+        font-size: 28px;
+    }
+    #traduction {
+        flex-direction: column;
+    }
+    #video-container {
+        min-height: 220px;
+    }
+}
