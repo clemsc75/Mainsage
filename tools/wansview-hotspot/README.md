@@ -98,6 +98,18 @@ gst-launch-1.0 rtspsrc location="$CAMERA_RTSP_URL" protocols=tcp latency=0 ! rtp
 
 La caméra perd le réseau à l'arrêt. Réutilisez ensuite le même SSID et le même mot de passe pour qu'elle se reconnecte.
 
+### Cadence et ONVIF
+
+Le flux est limité à 15 images par seconde, en HD comme en SD. Le port ONVIF (8899) de la Q5 ne s'ouvre qu'environ 30 secondes après un redémarrage de la caméra, pendant moins d'une minute. L'adresse de la caméra change aussi à chaque redémarrage : l'outil la retrouve par son adresse matérielle.
+
+```bash
+set -a && . ./.env && set +a && python3 -B tools/wansview-hotspot/outils/onvif-camera.py --mac AA:BB:CC:DD:EE:FF --attendre 180
+```
+
+Lancez cette commande, puis débranchez et rebranchez l'alimentation de la caméra. L'outil attend l'ouverture du port, s'authentifie avec le compte de `CAMERA_RTSP_URL` et affiche les profils, l'encodage actuel et les plages permises (cadence, débit, résolutions). Il ne modifie rien.
+
+Pour changer la cadence, relancez la même commande avec `--appliquer-cadence N` : elle est refusée si `N` sort de la plage permise, et l'ancienne valeur est affichée pour revenir en arrière. L'adresse matérielle de la caméra apparaît dans `status`.
+
 ## Fonctionnement
 
 ```mermaid
