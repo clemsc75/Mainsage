@@ -160,7 +160,27 @@ footer {
     padding: 22px;
 }
 
-/*Cette partie de CSS sera pour adapter le site au telephone portable*/
+#etat-systeme {
+    background-color: white;
+    margin : 20px 6%;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(48, 36, 79, 0.08);
+}
+
+#etat-systeme {
+    margin-bottom: 15px;
+    color: #6845C5;
+}
+
+#etat-systeme p {
+    margin: 8px 0;
+    color: #65577F;
+}
+
+#etat-systeme span {
+    font-weight: bold;
+}
 
 @media screen and (max-width: 768px) {
     nav {
