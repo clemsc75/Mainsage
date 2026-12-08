@@ -98,6 +98,20 @@ gst-launch-1.0 rtspsrc location="$CAMERA_RTSP_URL" protocols=tcp latency=0 ! rtp
 
 La caméra perd le réseau à l'arrêt. Réutilisez ensuite le même SSID et le même mot de passe pour qu'elle se reconnecte.
 
+### Cadence et ONVIF
+
+**Le flux vidéo reste à 15 images par seconde**, même quand la caméra accepte une autre valeur par ONVIF : essai du réglage HD à 25, relu comme tel, flux toujours mesuré à 15,0 après plusieurs jours.
+
+Le port ONVIF (8899) n'est ouvert que si ONVIF est activé dans les réglages de l'application Wansview. Désactivé, il n'apparaît que brièvement au démarrage de la caméra. La découverte automatique reste sans réponse, mais l'accès direct fonctionne avec le compte local.
+
+```bash
+set -a && . ./.env && set +a && python3 -B tools/wansview-hotspot/outils/onvif-camera.py --mac AA:BB:CC:DD:EE:FF
+```
+
+La commande affiche les profils, l'encodage annoncé et les plages permises (cadence, débit, résolutions). Elle ne modifie rien. L'outil retrouve la caméra par son adresse matérielle (affichée par `status`), car son adresse IP peut changer. L'option `--attendre 180` patiente jusqu'à l'ouverture du port.
+
+L'option `--appliquer-cadence N` modifie le réglage annoncé par la caméra. Elle est refusée hors de la plage permise, et l'ancienne valeur est affichée pour revenir en arrière.
+
 ## Fonctionnement
 
 ```mermaid
@@ -219,7 +233,7 @@ Un téléphone qui garde son propre VPN actif (Tailscale par exemple) atteint to
 
 ### Reste à vérifier
 
-- **ONVIF** : la découverte reste sans réponse. Le port 8899 a été vu ouvert une fois, puis fermé.
+- **ONVIF** : la découverte (WS-Discovery) reste sans réponse, même ONVIF activé. L'accès direct sur le port 8899 fonctionne.
 - En réel, les arrêts de secours (script tué, câble débranché, activation en échec) : ils ne sont testés qu'avec des commandes simulées.
 
 ## Développement
