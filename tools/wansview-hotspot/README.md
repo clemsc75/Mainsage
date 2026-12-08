@@ -100,15 +100,17 @@ La caméra perd le réseau à l'arrêt. Réutilisez ensuite le même SSID et le 
 
 ### Cadence et ONVIF
 
-Le flux est limité à 15 images par seconde, en HD comme en SD. Le port ONVIF (8899) de la Q5 ne s'ouvre qu'environ 30 secondes après un redémarrage de la caméra, pendant moins d'une minute. L'adresse de la caméra change aussi à chaque redémarrage : l'outil la retrouve par son adresse matérielle.
+**Le flux vidéo reste à 15 images par seconde**, même quand la caméra accepte une autre valeur par ONVIF : essai du réglage HD à 25, relu comme tel, flux toujours mesuré à 15,0 après plusieurs jours.
+
+Le port ONVIF (8899) n'est ouvert que si ONVIF est activé dans les réglages de l'application Wansview. Désactivé, il n'apparaît que brièvement au démarrage de la caméra. La découverte automatique reste sans réponse, mais l'accès direct fonctionne avec le compte local.
 
 ```bash
-set -a && . ./.env && set +a && python3 -B tools/wansview-hotspot/outils/onvif-camera.py --mac AA:BB:CC:DD:EE:FF --attendre 180
+set -a && . ./.env && set +a && python3 -B tools/wansview-hotspot/outils/onvif-camera.py --mac AA:BB:CC:DD:EE:FF
 ```
 
-Lancez cette commande, puis débranchez et rebranchez l'alimentation de la caméra. L'outil attend l'ouverture du port, s'authentifie avec le compte de `CAMERA_RTSP_URL` et affiche les profils, l'encodage actuel et les plages permises (cadence, débit, résolutions). Il ne modifie rien.
+La commande affiche les profils, l'encodage annoncé et les plages permises (cadence, débit, résolutions). Elle ne modifie rien. L'outil retrouve la caméra par son adresse matérielle (affichée par `status`), car son adresse IP peut changer. L'option `--attendre 180` patiente jusqu'à l'ouverture du port.
 
-Pour changer la cadence, relancez la même commande avec `--appliquer-cadence N` : elle est refusée si `N` sort de la plage permise, et l'ancienne valeur est affichée pour revenir en arrière. L'adresse matérielle de la caméra apparaît dans `status`.
+L'option `--appliquer-cadence N` modifie le réglage annoncé par la caméra. Elle est refusée hors de la plage permise, et l'ancienne valeur est affichée pour revenir en arrière.
 
 ## Fonctionnement
 
@@ -231,7 +233,7 @@ Un téléphone qui garde son propre VPN actif (Tailscale par exemple) atteint to
 
 ### Reste à vérifier
 
-- **ONVIF** : la découverte reste sans réponse. Le port 8899 a été vu ouvert une fois, puis fermé.
+- **ONVIF** : la découverte (WS-Discovery) reste sans réponse, même ONVIF activé. L'accès direct sur le port 8899 fonctionne.
 - En réel, les arrêts de secours (script tué, câble débranché, activation en échec) : ils ne sont testés qu'avec des commandes simulées.
 
 ## Développement
