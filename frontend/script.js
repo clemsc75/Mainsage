@@ -51,8 +51,13 @@ function recupererEtatServeur() {
 
     .then(function(donnees) {
         console.log("Etat du serveur :", donnees);
-    })
 
+        document.getElementById("etat-camera").textContent = donnees.camera_connected ? "Connectée" : "Déconnectée";
+        document.getElementById("etat-moteur").textContent = donnees.engine_active ? "Actif" : "Inactif";
+        document.getElementById("latence").textContent = donnees.latency_ms + " ms";
+        document.getElementById("fps").textContent = donnees.fps_apres_selection;
+    })
+    
     .catch(function(erreur) {
         console.log("Erreur de connexion:", erreur);
     });
