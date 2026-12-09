@@ -85,8 +85,23 @@ socket.onmessage = function(event) {
         const listeAlternatives = document.getElementById("liste-alternatives");
         listeAlternatives.innerHTML = "";
         donnees.alternatives.forEach(function(proposition) {
-            const mot = proposition[0];
-            const probabilite = proposition[1];
+            let mot;
+            let probabilite;
+
+            if (Array.isArray(proposition)) {
+                mot = proposition[0];
+                probabilite = proposition[1];
+            }
+            else {
+                mot = proposition.label;
+                probabilite = proposition.p;
+            }
+
+            if (typeof mot !== "string" || typeof probabilite !== "number") {
+                console.warn("Alternative invalide :", proposition);
+                return;
+            }
+            
             const element = document.createElement("li");
             element.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
             listeAlternatives.appendChild(element);
