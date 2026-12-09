@@ -55,7 +55,7 @@ function recupererEtatServeur() {
         document.getElementById("etat-camera").textContent = donnees.camera_connected ? "Connectée" : "Déconnectée";
         document.getElementById("etat-moteur").textContent = donnees.engine_active ? "Actif" : "Inactif";
         document.getElementById("latence").textContent = donnees.latency_ms + " ms";
-        document.getElementById("fps").textContent = donnees.fps_apres_selection;
+        document.getElementById("fps").textContent = donnees.fps_after_selection;
     })
     
     .catch(function(erreur) {
@@ -63,3 +63,53 @@ function recupererEtatServeur() {
     });
 }
 recupererEtatServeur();
+
+//Connexion Websocket
+
+const socket = new WebSocket("ws://localhost:8000/ws");
+socket.onopen = function() {
+    console.log("WebSocket connecté !")
+};
+
+socket.onmessage = function(event) {
+    const message = JSON.parse(event.data);
+    console.log("Message reçu :", message);
+    const donnees = message.data;
+
+    if (message.type === "translation") {
+        const mot = donnees.top.label;
+        const probabilite = donnees.top.p;
+
+        document.getElementById("mot-reconnu").textContent = donnees.recognized === false ? "Signe non reconnu" : mot;
+        document.getElementById("probabilite").textContent = "Probabilité : " + (probabilite * 100).toFixed(0) + " %";
+        const historique = document.getElementById("liste-traductions");
+
+        if (historique.children.length === 1 && historique.children[0].textContent.includes("Aucune traduction")) {
+            historique.innerHTML = "";
+        }
+
+        const nouvelElement = document.createElement("li");
+        nouvelElement.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
+        historique.appendChild(nouvelElement);
+    }
+
+    if (message.type === "correction") {
+        document.getElementById("mot-reconnu").textContent = donnees.sentence;
+        document.getElementById("probabilite").textContent = "Traduction corrigée";
+    }
+
+    if (message.type === "sentence_final") {
+        document.getElementById("mot-reconnu").textContent = donnees.sentence;
+        document.getElementById("probabilite").textContent = "Phrase finale";
+        console.log("Phrase finale :", donnees.sentence);
+    }
+
+};
+
+socket.onerror = function(erreur) {
+    console.log("Erreur WebSocket :", erreur);
+};
+
+socket.onclose = function() {
+    console.log("WebSocket déconncté.");
+};
