@@ -82,6 +82,16 @@ socket.onmessage = function(event) {
 
         document.getElementById("mot-reconnu").textContent = donnees.recognized === false ? "Signe non reconnu" : mot;
         document.getElementById("probabilite").textContent = "Probabilité : " + (probabilite * 100).toFixed(0) + " %";
+        const listeAlternatives = document.getElementById("liste-alternatives");
+        listeAlternatives.innerHTML = "";
+        donnees.alternatives.forEach(function(proposition) {
+            const mot = proposition[0];
+            const probabilite = proposition[1];
+            const element = document.createElement("li");
+            element.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
+            listeAlternatives.appendChild(element);
+        });
+
         const historique = document.getElementById("liste-traductions");
 
         if (historique.children.length === 1 && historique.children[0].textContent.includes("Aucune traduction")) {
@@ -90,7 +100,11 @@ socket.onmessage = function(event) {
 
         const nouvelElement = document.createElement("li");
         nouvelElement.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
+        
         historique.appendChild(nouvelElement);
+        while (historique.children.length > 10) {
+            historique.removeChild(historique.firstElementChild);
+        }
     }
 
     if (message.type === "correction") {
