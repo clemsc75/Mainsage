@@ -112,6 +112,31 @@ La commande affiche les profils, l'encodage annoncé et les plages permises (cad
 
 L'option `--appliquer-cadence N` modifie le réglage annoncé par la caméra. Elle est refusée hors de la plage permise, et l'ancienne valeur est affichée pour revenir en arrière.
 
+### Latence de bout en bout (MediaMTX et WebRTC)
+
+Pour mesurer le retard jusqu'au navigateur, MediaMTX relaie le flux de la caméra en WebRTC. Il doit tourner en `--network=host` : un conteneur Docker en réseau « bridge » ne peut pas joindre la caméra (voir les limites). Sa configuration passe par des variables d'environnement, donc sans fichier contenant le mot de passe, et il n'écoute que sur le PC.
+
+```bash
+docker pull bluenviron/mediamtx
+```
+
+```bash
+IP=$(ip -4 neigh show dev wlp2s0 | awk '/lladdr AA:BB:CC:DD:EE:FF/ && !/FAILED/ {print $1; exit}') && set -a && . ./.env && set +a && export MTX_PATHS_CAM_SOURCE="$(printf '%s' "$CAMERA_RTSP_URL" | sed -E "s#@[0-9.]+:#@$IP:#")" && docker run --rm --network=host -e MTX_PATHS_CAM_SOURCE -e MTX_PATHS_CAM_RTSPTRANSPORT=tcp -e MTX_RTSPTRANSPORTS=tcp -e MTX_RTSPADDRESS=127.0.0.1:8554 -e MTX_WEBRTCADDRESS=127.0.0.1:8889 -e MTX_RTMP=no -e MTX_HLS=no -e MTX_SRT=no bluenviron/mediamtx
+```
+
+Ouvrez ensuite `http://127.0.0.1:8889/cam/`. Seul le port UDP 8189 (média WebRTC) reste ouvert sur toutes les interfaces. Pour mesurer, affichez un chronomètre dans un terminal, filmez-le avec la caméra et faites une capture d'écran : l'écart entre le chiffre réel et celui de la vidéo est la latence.
+
+```bash
+while :; do printf '\r\033[1m%s\033[0m' "$(date +%S.%3N)"; sleep 0.03; done
+```
+
+### Écarts avec le cahier des charges
+
+| Exigence | Cible | Constaté |
+|---|---|---|
+| Latence vidéo | moins de 500 ms | 0,32 à 0,44 s en régime normal, un pic à 0,83 s sur quatre captures (Firefox) |
+| Cadence | au moins 20 images par seconde | 15 : la caméra n'applique pas la cadence réglée par ONVIF |
+
 ## Fonctionnement
 
 ```mermaid
@@ -213,7 +238,7 @@ Un redémarrage efface aussi tout : profil en mémoire, service temporaire, règ
 
 ### Constaté en conditions réelles
 
-Ubuntu 26.04, nftables 1.1.6, caméra Wansview Q5, les 26 et 27 novembre 2026.
+Ubuntu 26.04, nftables 1.1.6, caméra Wansview Q5, les 26 et 27 novembre, puis les 3 et 8 décembre 2026.
 
 | Contrôle | Résultat |
 |---|---|
@@ -226,6 +251,7 @@ Ubuntu 26.04, nftables 1.1.6, caméra Wansview Q5, les 26 et 27 novembre 2026.
 | Ping vers la caméra pendant la vidéo | 8 à 13 ms en moyenne, aucune perte |
 | Latence, `ffplay` en TCP | environ 0,7 à 1 s, en 1080p comme en SD (`/live/ch1`) |
 | Latence, GStreamer en TCP (commande ci-dessus) | environ 0,2 à 0,3 s en 1080p (une capture) |
+| Latence, MediaMTX puis WebRTC dans Firefox | 0,32, 0,44 et 0,36 s, puis un pic à 0,83 s (quatre captures) |
 | Latence, `ffplay` en UDP avec `-vf setpts=0` | environ 0,3 s en 1080p (une capture) |
 | Cadence annoncée par le flux 1080p | 15 images par seconde |
 
