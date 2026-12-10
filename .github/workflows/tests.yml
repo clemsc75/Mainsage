@@ -1,0 +1,52 @@
+name: Tests
+
+# Lance les tests du dépôt sur chaque pull request et chaque push vers
+# main ou develop. Aucun secret n'est utilisé : les tests s'exécutent avec
+# des commandes simulées et n'ont aucun accès au réseau réel.
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+# Droits minimaux du jeton fourni par GitHub.
+permissions:
+  contents: read
+
+# Un nouveau passage annule celui d'une version plus ancienne de la même branche.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  point-d-acces:
+    name: Point d'accès (Bash et Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Les actions sont figées par empreinte : la version est en commentaire.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests Bash et Python, bash -n et ShellCheck
+        run: bash tools/wansview-hotspot/tests/run-tests.sh
+
+  faux-serveur:
+    name: Faux serveur (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: fake-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: fake-server/requirements.txt
+      - name: Installer les dépendances
+        run: python -m pip install -r requirements.txt
+      - name: Tests
+        run: python -m pytest -q
