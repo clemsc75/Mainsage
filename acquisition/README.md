@@ -68,5 +68,5 @@ Pour le pan/tilt réel, renseigner `ACQ_ONVIF_*` (identifiants dans `.env` seule
 ## Non vérifié sur le matériel
 
 - Le tilt automatique n'a pas été essayé avec les réglages actuels.
-- La charge CPU du ThinkPad n'est pas mesurée.
+- Charge mesurée le 2026-12-11 sur le ThinkPad (16 threads) avec le flux 1080p : ~1,1 cœur (≈7 %) et ~400 Mo de mémoire.
 - Le détecteur de posture est validé sur un seul signeur, dans une pièce.
