@@ -13,7 +13,7 @@ from acquisition.ptz import PtzController
 from acquisition.tracking import PtzTracker
 
 L, H, DT = 1920, 1080, 0.1
-LATENCE_IMAGES = 20  # 2 s : le journal du 2026-12-11 montre que l'effet d'une commande n'apparaît qu'1 à 2 cycles plus tard
+LATENCE_IMAGES = 13  # 1,3 s : image ffmpeg (~0,6 s) + ordre ONVIF (~0,5 s) + inertie, mesuré le 2026-12-11
 
 
 class PlanteCamera(PtzController):

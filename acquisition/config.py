@@ -73,7 +73,7 @@ class Settings:
             smoothing_alpha=_nombre(env, "ACQ_SMOOTHING_ALPHA", 0.5),
             hold_frames=int(_nombre(env, "ACQ_HOLD_FRAMES", 15)),
             ptz_pulse=impulsion,
-            ptz_settle=_nombre(env, "ACQ_PTZ_SETTLE", 2.2),
+            ptz_settle=_nombre(env, "ACQ_PTZ_SETTLE", 1.3),
             tilt_enabled=env.get("ACQ_TILT_ENABLED", "0") in ("1", "true", "oui"),
             pid_pan=pid, pid_tilt=replace(pid, dead_zone=_nombre(env, "ACQ_TILT_DEAD_ZONE", 0.3)),
             onvif_host=env.get("ACQ_ONVIF_HOST"),
