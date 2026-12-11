@@ -21,3 +21,4 @@ audits/
 engine/data/
 engine/runs/
 *.npz
+.coverage
