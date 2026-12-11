@@ -135,3 +135,66 @@ def test_tete_hors_champ_monte_la_camera_sans_ecart_vertical_mesure():
                          pulse_s=0.3, settle_s=1.3, clock=lambda: 0.0)
     suiveur.track(Box(900, 440, 120, 200, tete_hors_champ=True), 1920, 1080, 0.1)
     assert ptz.commands and ptz.commands[-1][1] > 0  # tilt vers le haut
+
+
+# --- recherche après sortie du champ (ACQ-04) : debout vite, MediaPipe ne voit plus personne pendant plusieurs secondes ---
+
+def _sortie(suiveur, boite):
+    suiveur.track(boite, L, H, 0.1)  # vu au bord
+    suiveur.horloge.t += 1.0
+    suiveur.track(None, L, H, 0.1)   # puis perdu
+
+
+def test_perdu_apres_une_sortie_par_le_haut_la_camera_monte():
+    suiveur, ptz = _suiveur(search_pulses=3)
+    _sortie(suiveur, Box(900, 0, 120, 300))
+    assert ptz.commands[-1][1] > 0
+
+
+def test_perdu_apres_une_sortie_a_gauche_la_camera_tourne_a_gauche():
+    suiveur, ptz = _suiveur(search_pulses=3)
+    _sortie(suiveur, Box(0, 400, 200, 300))
+    assert ptz.commands[-1][0] < 0
+
+
+def test_perdu_au_centre_la_camera_s_arrete():
+    suiveur, ptz = _suiveur(search_pulses=3)
+    _sortie(suiveur, Box(900, 400, 120, 300))
+    assert ptz.commands == [] or ptz.commands[-1] == (0.0, 0.0) or ptz.stops
+
+
+def test_la_recherche_s_arrete_apres_le_nombre_d_impulsions_prevu():
+    suiveur, ptz = _suiveur(search_pulses=2)
+    suiveur.track(Box(900, 0, 120, 300), L, H, 0.1)
+    avant = len(ptz.commands)
+    for _ in range(10):
+        suiveur.horloge.t += 3.0
+        suiveur.track(None, L, H, 0.1)
+    assert len(ptz.commands) - avant == 2
+
+
+def test_la_recherche_respecte_la_cadence_impulsion_pause():
+    suiveur, ptz = _suiveur(search_pulses=3)
+    _sortie(suiveur, Box(900, 0, 120, 300))
+    n = len(ptz.commands)
+    suiveur.horloge.t += 0.1
+    suiveur.track(None, L, H, 0.1)  # trop tôt : on laisse la caméra finir son pas
+    assert len(ptz.commands) == n
+
+
+def test_la_recherche_est_reinitialisee_quand_la_personne_revient():
+    suiveur, ptz = _suiveur(search_pulses=1)
+    _sortie(suiveur, Box(900, 0, 120, 300))
+    suiveur.horloge.t += 5
+    suiveur.track(Box(900, 400, 120, 300), L, H, 0.1)
+    _sortie(suiveur, Box(900, 0, 120, 300))
+    assert len(ptz.commands) >= 2
+
+
+def test_recherche_desactivee_par_defaut_a_zero_impulsion():
+    suiveur, ptz = _suiveur(search_pulses=0)
+    suiveur.track(Box(900, 0, 120, 300), L, H, 0.1)
+    avant = len(ptz.commands)
+    suiveur.horloge.t += 3.0
+    suiveur.track(None, L, H, 0.1)
+    assert len(ptz.commands) == avant

@@ -29,6 +29,7 @@ class Settings:
     tilt_enabled: bool
     ptz_pulse: float
     ptz_settle: float
+    search_pulses: int
     pid_pan: PidConfig
     pid_tilt: PidConfig
     onvif_host: str | None = None
@@ -74,6 +75,7 @@ class Settings:
             hold_frames=int(_nombre(env, "ACQ_HOLD_FRAMES", 15)),
             ptz_pulse=impulsion,
             ptz_settle=_nombre(env, "ACQ_PTZ_SETTLE", 1.3),
+            search_pulses=int(_nombre(env, "ACQ_SEARCH_PULSES", 3)),
             tilt_enabled=env.get("ACQ_TILT_ENABLED", "0") in ("1", "true", "oui"),
             pid_pan=pid, pid_tilt=replace(pid, dead_zone=_nombre(env, "ACQ_TILT_DEAD_ZONE", 0.3)),
             onvif_host=env.get("ACQ_ONVIF_HOST"),

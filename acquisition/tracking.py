@@ -18,11 +18,13 @@ from .ptz import PtzController
 
 log = logging.getLogger(__name__)
 
+MARGE_BORD = 0.03  # part de l'image : une boîte qui touche ce bord est en train de sortir du champ
+
 
 class PtzTracker:
     def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True,
                  tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 1.3,
-                 clock: Callable[[], float] = time.monotonic):
+                 search_pulses: int = 0, clock: Callable[[], float] = time.monotonic):
         """pulse_s=None : commande continue à chaque image (sans impulsion ni attente)."""
         self._ptz = ptz
         self._pid_pan = Pid(pan)
@@ -33,13 +35,19 @@ class PtzTracker:
         self._fin_impulsion = 0.0
         self._pret_a = 0.0
         self._derniere_decision: float | None = None
+        self._limites = (pan.output_limit, tilt.output_limit)
+        self._max_recherches = search_pulses
+        self._recherches = 0
+        self._sortie: tuple[float, float] | None = None  # (pan, tilt) vers le bord par lequel le signeur est sorti
 
     def track(self, person: Box | None, frame_w: int, frame_h: int, dt: float) -> None:
         if not self.enabled:
             return
         if person is None:
-            self.halt()
+            self._chercher()
             return
+        self._recherches = 0
+        self._sortie = self._bord(person, frame_w, frame_h)
         now = self._clock()
         if self._pulse is not None:
             if self._en_mouvement and now >= self._fin_impulsion:
@@ -63,6 +71,31 @@ class PtzTracker:
         if self._pulse is not None:
             self._fin_impulsion = now + self._pulse
             self._pret_a = now + self._pulse + self._attente
+
+    def _bord(self, person: Box, frame_w: int, frame_h: int) -> tuple[float, float] | None:
+        """Direction du bord touché par le signeur : s'il disparaît ensuite, c'est probablement par là qu'il est sorti
+        (debout vite, la tête sort par le haut et MediaPipe ne voit plus personne pendant plusieurs secondes)."""
+        pan = -self._limites[0] if person.x <= MARGE_BORD * frame_w else \
+            self._limites[0] if person.x + person.w >= (1 - MARGE_BORD) * frame_w else 0.0
+        tilt = self._limites[1] if self.tilt_enabled and person.y <= MARGE_BORD * frame_h else 0.0
+        return (pan, tilt) if (pan or tilt) else None
+
+    def _chercher(self) -> None:
+        """Signeur perdu : quelques impulsions vers le bord par lequel il est sorti, puis arrêt."""
+        if self._sortie is None or self._recherches >= self._max_recherches or self._pulse is None:
+            self.halt()
+            return
+        now = self._clock()
+        if self._en_mouvement and now >= self._fin_impulsion:
+            self.halt()
+        if now < self._pret_a:
+            return
+        log.info("recherche t=%.2f pan=%.2f tilt=%.2f (%d/%d)", now, *self._sortie, self._recherches + 1, self._max_recherches)
+        self._ptz.move(*self._sortie)
+        self._en_mouvement = True
+        self._recherches += 1
+        self._fin_impulsion = now + self._pulse
+        self._pret_a = now + self._pulse + self._attente
 
     def halt(self) -> None:
         self._pid_pan.reset()

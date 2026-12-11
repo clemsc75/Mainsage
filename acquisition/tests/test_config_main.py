@@ -114,3 +114,8 @@ def test_lecteur_rtsp_ffmpeg_par_defaut_et_opencv_au_choix():
 def test_lecteur_inconnu_refuse():
     with pytest.raises(ConfigError, match="ACQ_READER"):
         Settings.from_env({"ACQ_SOURCE": "x", "ACQ_READER": "gstreamer"})
+
+
+def test_impulsions_de_recherche_reglables():
+    assert Settings.from_env({"ACQ_SOURCE": "x"}).search_pulses == 3
+    assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_SEARCH_PULSES": "0"}).search_pulses == 0
