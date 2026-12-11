@@ -14,6 +14,7 @@ class BoxSmoother:
         self._alpha, self._hold = alpha, hold_frames
         self._etat: list[float] | None = None
         self._manques = 0
+        self._tete_hors_champ = False
 
     def update(self, box: Box | None) -> Box | None:
         if box is not None:
@@ -21,8 +22,9 @@ class BoxSmoother:
             a = self._alpha
             self._etat = mesure if self._etat is None else [(1 - a) * e + a * m for e, m in zip(self._etat, mesure)]
             self._manques = 0
+            self._tete_hors_champ = box.tete_hors_champ
         elif self._etat is not None:
             self._manques += 1
             if self._manques > self._hold:
                 self._etat = None
-        return None if self._etat is None else Box(*(round(v) for v in self._etat))
+        return None if self._etat is None else Box(*(round(v) for v in self._etat), tete_hors_champ=self._tete_hors_champ)

@@ -147,3 +147,21 @@ def test_le_lisseur_maintient_la_boite_pendant_un_trou_de_detection():
     )
     pipe.run_until_exhausted(timeout=5)
     assert len(ptz.commands) >= 3  # sans maintien, la caméra recevrait un arrêt après la 1re image
+
+
+def test_tete_hors_champ_envoie_l_image_entiere_et_monte_la_camera():
+    """On ne recadre pas sur des jambes : le moteur recevrait un bas de corps sans tête."""
+    class Capture(EnvoiNote):
+        def send(self, image, index, timestamp):
+            self.forme = image.shape[:2]
+            super().send(image, index, timestamp)
+
+    envoi, ptz = Capture(), FakePtzController()
+    pipe = Pipeline(
+        source=SourceSynthetique(3), detector=FakePersonDetector([Box(80, 40, 40, 60, tete_hors_champ=True)] * 3),
+        selector=FrameSelector(threshold_percent=5.0), sender=envoi,
+        tracker=PtzTracker(ptz, pan=PID, tilt=PID, pulse_s=None), queue_size=2,
+    )
+    pipe.run_until_exhausted(timeout=5)
+    assert envoi.forme == (108, 192)
+    assert any(tilt > 0 for _, tilt in ptz.commands)

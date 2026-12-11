@@ -111,7 +111,7 @@ class Pipeline:
                 boite = self.detector.detect(image)
                 if self.smoother is not None:
                     boite = self.smoother.update(boite)
-                if boite is not None:
+                if boite is not None and not boite.tete_hors_champ:
                     c = signer_crop(boite, w, h)
                     image = image[c.y:c.y + c.h, c.x:c.x + c.w]
                 put_latest(self._q_cadre, (frame, image))

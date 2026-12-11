@@ -126,3 +126,12 @@ def test_chaque_decision_est_journalisee(caplog):
     with caplog.at_level(logging.INFO, logger="acquisition.tracking"):
         suiveur.track(Box(1500, 440, 100, 200), L, H, dt=0.1)
     assert any("ex=" in r.getMessage() and "pan=" in r.getMessage() for r in caplog.records)
+
+
+def test_tete_hors_champ_monte_la_camera_sans_ecart_vertical_mesure():
+    """Debout vite : on ne voit que le bassin, centré verticalement. Il faut quand même monter."""
+    ptz = FakePtzController()
+    suiveur = PtzTracker(ptz, PidConfig(0.5, 0, 0, 0.2, 0.4, 0.5), PidConfig(0.5, 0, 0, 0.3, 0.4, 0.5),
+                         pulse_s=0.3, settle_s=1.3, clock=lambda: 0.0)
+    suiveur.track(Box(900, 440, 120, 200, tete_hors_champ=True), 1920, 1080, 0.1)
+    assert ptz.commands and ptz.commands[-1][1] > 0  # tilt vers le haut

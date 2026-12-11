@@ -50,6 +50,8 @@ class PtzTracker:
                 dt = max(now - self._derniere_decision, dt)
             self._derniere_decision = now
         ex, ey = center_offset(person, frame_w, frame_h)
+        if person.tete_hors_champ:
+            ey = -1.0  # la tête est sortie par le haut : on monte, quel que soit le centre du bas du corps visible
         pan = self._pid_pan.update(ex, dt)
         tilt = -self._pid_tilt.update(ey, dt) if self.tilt_enabled else 0.0  # image : y vers le bas ; ONVIF : tilt > 0 vers le haut
         (log.info if (pan or tilt) else log.debug)("décision t=%.2f ex=%.2f ey=%.2f pan=%.2f tilt=%.2f dt=%.2f", now if self._pulse is not None else self._clock(), ex, ey, pan, tilt, dt)

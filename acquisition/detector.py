@@ -54,6 +54,7 @@ _POINTS_SIGNEUR = (0, *range(11, 25))
 _VISIBILITE_MINI = 0.5
 _VISIBILITE_ANCRES = 0.6  # nez et deux épaules : sans eux, ce n'est pas un signeur (tee-shirt sur un cintre, sac…)
 _POINTS_MINI = 3
+_BASSIN = (23, 24)  # sans tête ni épaules mais avec le bassin : le signeur s'est levé, sa tête est hors champ
 _ALLONGEMENT_TETE = 0.6  # le nez est au milieu du visage : on remonte de cette part de la distance nez-épaules
 
 
@@ -75,9 +76,11 @@ class PoseDetector(PersonDetector):
         if resultat.pose_landmarks is None:
             return None
         points = resultat.pose_landmarks.landmark
-        if any(points[i].visibility < _VISIBILITE_ANCRES for i in (0, 11, 12)):
+        tete_hors_champ = any(points[i].visibility < _VISIBILITE_ANCRES for i in (0, 11, 12))
+        if tete_hors_champ and any(points[i].visibility < _VISIBILITE_ANCRES for i in _BASSIN):
             return None
-        visibles = [points[i] for i in _POINTS_SIGNEUR if points[i].visibility >= _VISIBILITE_MINI]
+        indices = (*_POINTS_SIGNEUR, *range(25, 29)) if tete_hors_champ else _POINTS_SIGNEUR  # jambes comprises quand on ne voit qu'elles
+        visibles = [points[i] for i in indices if points[i].visibility >= _VISIBILITE_MINI]
         if len(visibles) < _POINTS_MINI:
             return None
         xs, ys = [p.x * w for p in visibles], [p.y * h for p in visibles]
@@ -89,7 +92,7 @@ class PoseDetector(PersonDetector):
         y0, y1 = max(haut, 0.0), min(max(ys), float(h))
         if x1 - x0 < 1 or y1 - y0 < 1:
             return None
-        return Box(int(x0), int(y0), int(x1 - x0), int(y1 - y0))
+        return Box(int(x0), int(y0), int(x1 - x0), int(y1 - y0), tete_hors_champ=tete_hors_champ)
 
     def close(self) -> None:
         self._pose.close()

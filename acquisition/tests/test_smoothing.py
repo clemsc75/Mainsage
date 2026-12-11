@@ -58,3 +58,11 @@ def test_la_detection_remet_le_compteur_de_maintien_a_zero():
 def test_parametres_invalides_refuses(alpha, hold):
     with pytest.raises(ConfigError):
         BoxSmoother(alpha=alpha, hold_frames=hold)
+
+
+def test_le_drapeau_tete_hors_champ_suit_la_derniere_mesure():
+    lisseur = BoxSmoother(alpha=0.5, hold_frames=2)
+    assert not lisseur.update(Box(0, 0, 10, 10)).tete_hors_champ
+    assert lisseur.update(Box(0, 0, 10, 10, tete_hors_champ=True)).tete_hors_champ
+    assert lisseur.update(None).tete_hors_champ  # maintien : le drapeau reste
+    assert not lisseur.update(Box(0, 0, 10, 10)).tete_hors_champ

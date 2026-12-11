@@ -87,3 +87,20 @@ def test_le_vrai_moteur_ne_trouve_personne_dans_une_image_vide():
         assert detecteur.detect(np.zeros((360, 640, 3), np.uint8)) is None
     finally:
         detecteur.close()
+
+
+def test_tete_hors_champ_quand_seuls_le_bassin_et_les_jambes_sont_visibles():
+    """Le signeur se lève vite : sa tête sort par le haut, on doit monter la caméra."""
+    pts = _points(p23=(0.45, 0.6), p24=(0.55, 0.6), p25=(0.45, 0.85), p26=(0.55, 0.85))
+    box = PoseDetector(pose=FauxMoteur(pts)).detect(IMAGE)
+    assert box is not None and box.tete_hors_champ
+
+
+def test_tete_visible_par_defaut():
+    pts = _points(p0=(0.5, 0.2), p11=(0.4, 0.5), p12=(0.6, 0.5), p15=(0.3, 0.8))
+    assert not PoseDetector(pose=FauxMoteur(pts)).detect(IMAGE).tete_hors_champ
+
+
+def test_un_bassin_seul_ne_suffit_pas():
+    pts = _points(p23=(0.45, 0.6), p24=(0.55, 0.6))
+    assert PoseDetector(pose=FauxMoteur(pts)).detect(IMAGE) is None

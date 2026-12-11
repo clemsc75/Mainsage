@@ -15,6 +15,7 @@ class Box:
     y: int
     w: int
     h: int
+    tete_hors_champ: bool = False  # seul le bas du corps est visible : la tête est sortie par le haut
 
 
 def upper_body(person: Box, ratio: float = PART_HAUTE) -> Box:
