@@ -25,6 +25,7 @@ class Settings:
     detector: str
     smoothing_alpha: float
     hold_frames: int
+    tilt_enabled: bool
     pid_pan: PidConfig
     pid_tilt: PidConfig
     onvif_host: str | None = None
@@ -38,9 +39,9 @@ class Settings:
         if not source:
             raise ConfigError("ACQ_SOURCE est obligatoire (URL RTSP de MediaMTX ou chemin d'un fichier vidéo)")
         pid = PidConfig(
-            kp=_nombre(env, "ACQ_PID_KP", 0.6), ki=_nombre(env, "ACQ_PID_KI", 0.05),
-            kd=_nombre(env, "ACQ_PID_KD", 0.1), dead_zone=_nombre(env, "ACQ_PID_DEAD_ZONE", 0.08),
-            output_limit=_nombre(env, "ACQ_PID_OUTPUT_LIMIT", 0.5),
+            kp=_nombre(env, "ACQ_PID_KP", 0.3), ki=_nombre(env, "ACQ_PID_KI", 0.0),
+            kd=_nombre(env, "ACQ_PID_KD", 0.0), dead_zone=_nombre(env, "ACQ_PID_DEAD_ZONE", 0.1),
+            output_limit=_nombre(env, "ACQ_PID_OUTPUT_LIMIT", 0.3),
             integral_limit=_nombre(env, "ACQ_PID_INTEGRAL_LIMIT", 0.5),
         )
         utilisateur, mot_de_passe = env.get("ACQ_ONVIF_USER"), env.get("ACQ_ONVIF_PASSWORD")
@@ -61,6 +62,7 @@ class Settings:
             detector=detecteur,
             smoothing_alpha=_nombre(env, "ACQ_SMOOTHING_ALPHA", 0.5),
             hold_frames=int(_nombre(env, "ACQ_HOLD_FRAMES", 15)),
+            tilt_enabled=env.get("ACQ_TILT_ENABLED", "0") in ("1", "true", "oui"),
             pid_pan=pid, pid_tilt=replace(pid),
             onvif_host=env.get("ACQ_ONVIF_HOST"),
             onvif_port=int(_nombre(env, "ACQ_ONVIF_PORT", 8899)),

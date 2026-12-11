@@ -52,6 +52,7 @@ class HogPersonDetector(PersonDetector):
 # Points de posture MediaPipe : 0 nez, 11-12 épaules, 13-14 coudes, 15-22 poignets et doigts, 23-24 hanches.
 _POINTS_SIGNEUR = (0, *range(11, 25))
 _VISIBILITE_MINI = 0.5
+_VISIBILITE_ANCRES = 0.6  # nez et deux épaules : sans eux, ce n'est pas un signeur (tee-shirt sur un cintre, sac…)
 _POINTS_MINI = 3
 _ALLONGEMENT_TETE = 0.6  # le nez est au milieu du visage : on remonte de cette part de la distance nez-épaules
 
@@ -74,6 +75,8 @@ class PoseDetector(PersonDetector):
         if resultat.pose_landmarks is None:
             return None
         points = resultat.pose_landmarks.landmark
+        if any(points[i].visibility < _VISIBILITE_ANCRES for i in (0, 11, 12)):
+            return None
         visibles = [points[i] for i in _POINTS_SIGNEUR if points[i].visibility >= _VISIBILITE_MINI]
         if len(visibles) < _POINTS_MINI:
             return None

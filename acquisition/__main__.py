@@ -46,7 +46,7 @@ def main(argv=None, env=None) -> int:
             source=source, detector=detecteur,
             selector=FrameSelector(reglages.diff_threshold),
             sender=ZmqSender(reglages.zmq_endpoint, quality=reglages.jpeg_quality),
-            tracker=PtzTracker(ptz, reglages.pid_pan, reglages.pid_tilt, enabled=actif),
+            tracker=PtzTracker(ptz, reglages.pid_pan, reglages.pid_tilt, enabled=actif, tilt_enabled=reglages.tilt_enabled),
             blur_threshold=reglages.blur_threshold,
             smoother=BoxSmoother(reglages.smoothing_alpha, reglages.hold_frames),
         )

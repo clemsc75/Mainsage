@@ -6,11 +6,12 @@ from .ptz import PtzController
 
 
 class PtzTracker:
-    def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True):
+    def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True,
+                 tilt_enabled: bool = True):
         self._ptz = ptz
         self._pid_pan = Pid(pan)
         self._pid_tilt = Pid(tilt)
-        self.enabled = enabled
+        self.enabled, self.tilt_enabled = enabled, tilt_enabled
         self._en_mouvement = False
 
     def track(self, person: Box | None, frame_w: int, frame_h: int, dt: float) -> None:
@@ -21,7 +22,7 @@ class PtzTracker:
             return
         ex, ey = center_offset(person, frame_w, frame_h)
         pan = self._pid_pan.update(ex, dt)
-        tilt = -self._pid_tilt.update(ey, dt)  # image : y vers le bas ; ONVIF : tilt > 0 vers le haut
+        tilt = -self._pid_tilt.update(ey, dt) if self.tilt_enabled else 0.0  # image : y vers le bas ; ONVIF : tilt > 0 vers le haut
         self._ptz.move(pan, tilt)
         self._en_mouvement = pan != 0.0 or tilt != 0.0
 

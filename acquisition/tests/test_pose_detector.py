@@ -55,6 +55,22 @@ def test_pas_assez_de_points_visibles_donne_none():
     assert PoseDetector(pose=FauxMoteur(pts)).detect(IMAGE) is None
 
 
+def test_sans_tete_visible_ce_n_est_pas_un_signeur():
+    pts = _points(p11=(0.4, 0.5), p12=(0.6, 0.5), p13=(0.3, 0.7), p14=(0.7, 0.7))  # un tee-shirt sur un cintre
+    assert PoseDetector(pose=FauxMoteur(pts)).detect(IMAGE) is None
+
+
+def test_sans_une_epaule_visible_ce_n_est_pas_un_signeur():
+    pts = _points(p0=(0.5, 0.2), p11=(0.4, 0.5), p15=(0.3, 0.8), p16=(0.7, 0.8))
+    assert PoseDetector(pose=FauxMoteur(pts)).detect(IMAGE) is None
+
+
+def test_ancres_peu_visibles_refusees():
+    pts = _points(p0=(0.5, 0.2), p11=(0.4, 0.5), p12=(0.6, 0.5))
+    pts[0] = NS(x=0.5, y=0.2, visibility=0.55)  # entre 0,5 et 0,6 : trop incertain pour piloter la caméra
+    assert PoseDetector(pose=FauxMoteur(pts)).detect(IMAGE) is None
+
+
 def test_aucune_posture_donne_none():
     assert PoseDetector(pose=FauxMoteur(None)).detect(IMAGE) is None
 

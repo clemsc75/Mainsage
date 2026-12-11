@@ -61,3 +61,10 @@ def test_commande_bornee():
     suiveur.track(Box(1800, 900, 100, 100), L, H, dt=0.1)
     pan, tilt = ptz.commands[-1]
     assert abs(pan) <= 1.0 and abs(tilt) <= 1.0
+
+
+def test_tilt_desactive_ne_commande_que_le_pan():
+    suiveur, ptz = _suiveur(tilt_enabled=False)
+    suiveur.track(Box(1500, 0, 100, 200), L, H, dt=0.1)
+    pan, tilt = ptz.commands[-1]
+    assert pan > 0 and tilt == 0.0

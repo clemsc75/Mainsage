@@ -80,3 +80,8 @@ def test_detecteur_inconnu_refuse():
 def test_reglages_de_lissage():
     s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_SMOOTHING_ALPHA": "0.3", "ACQ_HOLD_FRAMES": "20"})
     assert s.smoothing_alpha == 0.3 and s.hold_frames == 20
+
+
+def test_tilt_desactive_par_defaut_et_activable():
+    assert Settings.from_env({"ACQ_SOURCE": "x"}).tilt_enabled is False
+    assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_TILT_ENABLED": "1"}).tilt_enabled is True
