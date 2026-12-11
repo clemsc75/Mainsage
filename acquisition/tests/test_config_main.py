@@ -104,3 +104,13 @@ def test_zone_morte_du_tilt_plus_large_que_celle_du_pan_et_reglable():
     assert s.pid_tilt.dead_zone == 0.3 and s.pid_pan.dead_zone == 0.2
     s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_TILT_DEAD_ZONE": "0.4"})
     assert s.pid_tilt.dead_zone == 0.4
+
+
+def test_lecteur_rtsp_ffmpeg_par_defaut_et_opencv_au_choix():
+    assert Settings.from_env({"ACQ_SOURCE": "rtsp://x"}).reader == "ffmpeg"
+    assert Settings.from_env({"ACQ_SOURCE": "rtsp://x", "ACQ_READER": "opencv"}).reader == "opencv"
+
+
+def test_lecteur_inconnu_refuse():
+    with pytest.raises(ConfigError, match="ACQ_READER"):
+        Settings.from_env({"ACQ_SOURCE": "x", "ACQ_READER": "gstreamer"})

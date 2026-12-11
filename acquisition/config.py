@@ -23,6 +23,7 @@ class Settings:
     blur_threshold: float
     jpeg_quality: int
     detector: str
+    reader: str
     smoothing_alpha: float
     hold_frames: int
     tilt_enabled: bool
@@ -55,6 +56,9 @@ class Settings:
         impulsion = _nombre(env, "ACQ_PTZ_PULSE", 0.3)
         if impulsion <= 0:
             raise ConfigError("ACQ_PTZ_PULSE doit être positive (durée d'une impulsion, en secondes)")
+        lecteur = env.get("ACQ_READER", "ffmpeg")
+        if lecteur not in ("ffmpeg", "opencv"):
+            raise ConfigError(f"ACQ_READER doit valoir ffmpeg ou opencv : {lecteur}")
         detecteur = env.get("ACQ_DETECTOR", "pose")
         if detecteur not in ("pose", "hog"):
             raise ConfigError(f"ACQ_DETECTOR doit valoir pose ou hog : {detecteur}")
@@ -65,6 +69,7 @@ class Settings:
             blur_threshold=_nombre(env, "ACQ_BLUR_THRESHOLD", 100.0),
             jpeg_quality=int(_nombre(env, "ACQ_JPEG_QUALITY", 85)),
             detector=detecteur,
+            reader=lecteur,
             smoothing_alpha=_nombre(env, "ACQ_SMOOTHING_ALPHA", 0.5),
             hold_frames=int(_nombre(env, "ACQ_HOLD_FRAMES", 15)),
             ptz_pulse=impulsion,

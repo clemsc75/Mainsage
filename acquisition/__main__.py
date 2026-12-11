@@ -14,7 +14,7 @@ from .ptz import FakePtzController
 from .selection import FrameSelector
 from .smoothing import BoxSmoother
 from .sender import ZmqSender
-from .sources import FileSource, RtspSource
+from .sources import FfmpegRtspSource, FileSource, RtspSource
 from .tracking import PtzTracker
 
 log = logging.getLogger("acquisition")
@@ -22,7 +22,7 @@ log = logging.getLogger("acquisition")
 
 def _source(reglages: Settings):
     if reglages.source.startswith("rtsp://"):
-        return RtspSource(reglages.source)
+        return FfmpegRtspSource(reglages.source) if reglages.reader == "ffmpeg" else RtspSource(reglages.source)
     return FileSource(reglages.source)
 
 
@@ -56,6 +56,7 @@ def main(argv=None, env=None) -> int:
         try:
             pipeline.run_until_exhausted(timeout=None)
         finally:
+            source.close()
             detecteur.close()
     except AcquisitionError as exc:
         log.error("%s", exc)

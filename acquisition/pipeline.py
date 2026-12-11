@@ -157,6 +157,7 @@ class Pipeline:
 
     def stop(self, timeout: float = 5.0) -> None:
         self._stop.set()
+        self.source.close()  # débloque une lecture en attente (ffmpeg)
         for t in self._threads:
             t.join(timeout)
 
