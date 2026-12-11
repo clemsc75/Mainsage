@@ -58,6 +58,13 @@ Pour le pan/tilt réel, renseigner `ACQ_ONVIF_*` (identifiants dans `.env` seule
 - Le tilt est coupé par défaut (`ACQ_TILT_ENABLED=1` pour l'activer) : seul le pan suit le signeur.
 - Pistes pour un suivi plus réactif : un flux moins retardé (lecture RTSP sans OpenCV), des appels ONVIF plus rapides (connexion persistante).
 
+## Pistes d'amélioration (après la v1)
+
+- **Rester sur la même personne** : aujourd'hui le détecteur prend la posture que MediaPipe renvoie ; avec plusieurs personnes, le suivi peut changer de cible.
+- Suivi plus fluide : ordres ONVIF plus rapides (connexion persistante), puis impulsions proportionnelles à l'écart.
+- Recherche après sortie du champ : elle ne vise que le bord touché (haut, gauche, droite) pendant 3 impulsions.
+- Garde-fou du tilt en butée (ne plus réessayer quand l'écart ne diminue pas).
+
 ## Non vérifié sur le matériel
 
 - Le tilt automatique n'a pas été essayé avec les réglages actuels.
