@@ -142,7 +142,7 @@ def test_le_lisseur_maintient_la_boite_pendant_un_trou_de_detection():
     pipe = Pipeline(
         source=SourceSynthetique(6, pause=0.02), detector=FakePersonDetector(boites),
         selector=FrameSelector(threshold_percent=5.0), sender=EnvoiNote(),
-        tracker=PtzTracker(ptz, pan=PID, tilt=PID), smoother=BoxSmoother(alpha=1.0, hold_frames=10),
+        tracker=PtzTracker(ptz, pan=PID, tilt=PID, pulse_s=None), smoother=BoxSmoother(alpha=1.0, hold_frames=10),
         queue_size=2,
     )
     pipe.run_until_exhausted(timeout=5)

@@ -26,6 +26,8 @@ class Settings:
     smoothing_alpha: float
     hold_frames: int
     tilt_enabled: bool
+    ptz_pulse: float
+    ptz_settle: float
     pid_pan: PidConfig
     pid_tilt: PidConfig
     onvif_host: str | None = None
@@ -39,9 +41,9 @@ class Settings:
         if not source:
             raise ConfigError("ACQ_SOURCE est obligatoire (URL RTSP de MediaMTX ou chemin d'un fichier vidéo)")
         pid = PidConfig(
-            kp=_nombre(env, "ACQ_PID_KP", 0.3), ki=_nombre(env, "ACQ_PID_KI", 0.0),
+            kp=_nombre(env, "ACQ_PID_KP", 0.6), ki=_nombre(env, "ACQ_PID_KI", 0.0),
             kd=_nombre(env, "ACQ_PID_KD", 0.0), dead_zone=_nombre(env, "ACQ_PID_DEAD_ZONE", 0.1),
-            output_limit=_nombre(env, "ACQ_PID_OUTPUT_LIMIT", 0.3),
+            output_limit=_nombre(env, "ACQ_PID_OUTPUT_LIMIT", 0.4),
             integral_limit=_nombre(env, "ACQ_PID_INTEGRAL_LIMIT", 0.5),
         )
         utilisateur, mot_de_passe = env.get("ACQ_ONVIF_USER"), env.get("ACQ_ONVIF_PASSWORD")
@@ -50,6 +52,9 @@ class Settings:
             morceaux = urlsplit(env["CAMERA_RTSP_URL"])
             utilisateur = utilisateur or unquote(morceaux.username or "") or None
             mot_de_passe = mot_de_passe or unquote(morceaux.password or "") or None
+        impulsion = _nombre(env, "ACQ_PTZ_PULSE", 0.3)
+        if impulsion <= 0:
+            raise ConfigError("ACQ_PTZ_PULSE doit être positive (durée d'une impulsion, en secondes)")
         detecteur = env.get("ACQ_DETECTOR", "pose")
         if detecteur not in ("pose", "hog"):
             raise ConfigError(f"ACQ_DETECTOR doit valoir pose ou hog : {detecteur}")
@@ -62,6 +67,8 @@ class Settings:
             detector=detecteur,
             smoothing_alpha=_nombre(env, "ACQ_SMOOTHING_ALPHA", 0.5),
             hold_frames=int(_nombre(env, "ACQ_HOLD_FRAMES", 15)),
+            ptz_pulse=impulsion,
+            ptz_settle=_nombre(env, "ACQ_PTZ_SETTLE", 0.7),
             tilt_enabled=env.get("ACQ_TILT_ENABLED", "0") in ("1", "true", "oui"),
             pid_pan=pid, pid_tilt=replace(pid),
             onvif_host=env.get("ACQ_ONVIF_HOST"),

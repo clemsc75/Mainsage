@@ -1,4 +1,13 @@
-"""ACQ-04 : de la position du signeur à la commande pan/tilt."""
+"""ACQ-04 : de la position du signeur à la commande pan/tilt.
+
+Boucle lente par impulsions : l'image arrive avec ~0,6 s de retard (caméra, Wi-Fi, MediaMTX, OpenCV).
+Un PID qui commande en continu voit donc une position périmée et oscille ; sur la vraie caméra,
+la boucle continue a balayé la pièce (2026-12-11). On mesure, on tourne pendant une courte impulsion,
+on arrête, puis on attend que l'image rattrape le mouvement avant de mesurer à nouveau.
+"""
+
+import time
+from typing import Callable
 
 from .framing import Box, center_offset
 from .pid import Pid, PidConfig
@@ -7,12 +16,18 @@ from .ptz import PtzController
 
 class PtzTracker:
     def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True,
-                 tilt_enabled: bool = True):
+                 tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 0.7,
+                 clock: Callable[[], float] = time.monotonic):
+        """pulse_s=None : commande continue à chaque image (sans impulsion ni attente)."""
         self._ptz = ptz
         self._pid_pan = Pid(pan)
         self._pid_tilt = Pid(tilt)
         self.enabled, self.tilt_enabled = enabled, tilt_enabled
+        self._pulse, self._attente, self._clock = pulse_s, settle_s, clock
         self._en_mouvement = False
+        self._fin_impulsion = 0.0
+        self._pret_a = 0.0
+        self._derniere_decision: float | None = None
 
     def track(self, person: Box | None, frame_w: int, frame_h: int, dt: float) -> None:
         if not self.enabled:
@@ -20,6 +35,15 @@ class PtzTracker:
         if person is None:
             self.halt()
             return
+        now = self._clock()
+        if self._pulse is not None:
+            if self._en_mouvement and now >= self._fin_impulsion:
+                self.halt()
+            if now < self._pret_a:
+                return  # on laisse l'image rattraper le mouvement
+            if self._derniere_decision is not None:
+                dt = max(now - self._derniere_decision, dt)
+            self._derniere_decision = now
         ex, ey = center_offset(person, frame_w, frame_h)
         pan = self._pid_pan.update(ex, dt)
         tilt = -self._pid_tilt.update(ey, dt) if self.tilt_enabled else 0.0  # image : y vers le bas ; ONVIF : tilt > 0 vers le haut
@@ -28,6 +52,9 @@ class PtzTracker:
             return
         self._ptz.move(pan, tilt)
         self._en_mouvement = True
+        if self._pulse is not None:
+            self._fin_impulsion = now + self._pulse
+            self._pret_a = now + self._pulse + self._attente
 
     def halt(self) -> None:
         self._pid_pan.reset()

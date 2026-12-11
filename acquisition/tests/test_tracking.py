@@ -11,9 +11,20 @@ L, H = 1920, 1080
 CFG = PidConfig(kp=1.0, ki=0.0, kd=0.0, dead_zone=0.05, output_limit=1.0, integral_limit=1.0)
 
 
+class Horloge:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
 def _suiveur(**kw) -> tuple[PtzTracker, FakePtzController]:
     ptz = FakePtzController()
-    return PtzTracker(ptz, pan=CFG, tilt=CFG, **kw), ptz
+    horloge = Horloge()
+    suiveur = PtzTracker(ptz, pan=CFG, tilt=CFG, pulse_s=0.3, settle_s=0.7, clock=horloge, **kw)
+    suiveur.horloge = horloge
+    return suiveur, ptz
 
 
 def test_signeur_a_droite_fait_tourner_vers_la_droite():
@@ -40,6 +51,7 @@ def test_entree_dans_la_zone_morte_envoie_un_vrai_arret():
     """Un ContinuousMove à vitesse nulle n'arrête pas toujours la caméra : il faut Stop."""
     suiveur, ptz = _suiveur()
     suiveur.track(Box(1500, 440, 100, 200), L, H, dt=0.1)
+    suiveur.horloge.t += 1.5
     suiveur.track(Box(910, 440, 100, 200), L, H, dt=0.1)
     assert ptz.stops == 1 and (0.0, 0.0) not in ptz.commands
 
@@ -76,3 +88,32 @@ def test_tilt_desactive_ne_commande_que_le_pan():
     suiveur.track(Box(1500, 0, 100, 200), L, H, dt=0.1)
     pan, tilt = ptz.commands[-1]
     assert pan > 0 and tilt == 0.0
+
+
+def test_une_impulsion_puis_arret_puis_attente_avant_la_mesure_suivante():
+    """Boucle lente : la caméra bouge pendant l'impulsion, s'arrête, et on attend que l'image rattrape
+    le mouvement avant de décider à nouveau (sinon la latence du flux fait osciller)."""
+    suiveur, ptz = _suiveur()
+    droite = Box(1500, 440, 100, 200)
+    suiveur.track(droite, L, H, dt=0.1)
+    assert len(ptz.commands) == 1 and ptz.stops == 0
+    suiveur.horloge.t += 0.1
+    suiveur.track(droite, L, H, dt=0.1)             # encore dans l'impulsion : rien de neuf
+    assert len(ptz.commands) == 1 and ptz.stops == 0
+    suiveur.horloge.t += 0.3
+    suiveur.track(droite, L, H, dt=0.1)             # fin de l'impulsion : arrêt
+    assert len(ptz.commands) == 1 and ptz.stops == 1
+    suiveur.horloge.t += 0.3
+    suiveur.track(droite, L, H, dt=0.1)             # pause d'attente : on ignore l'image
+    assert len(ptz.commands) == 1 and ptz.stops == 1
+    suiveur.horloge.t += 0.5
+    suiveur.track(droite, L, H, dt=0.1)             # attente finie : nouvelle impulsion
+    assert len(ptz.commands) == 2
+
+
+def test_signeur_perdu_pendant_l_impulsion_arrete_aussitot():
+    suiveur, ptz = _suiveur()
+    suiveur.track(Box(1500, 440, 100, 200), L, H, dt=0.1)
+    suiveur.horloge.t += 0.1
+    suiveur.track(None, L, H, dt=0.1)
+    assert ptz.stops == 1
