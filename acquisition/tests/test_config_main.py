@@ -119,3 +119,8 @@ def test_lecteur_inconnu_refuse():
 def test_impulsions_de_recherche_reglables():
     assert Settings.from_env({"ACQ_SOURCE": "x"}).search_pulses == 3
     assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_SEARCH_PULSES": "0"}).search_pulses == 0
+
+
+def test_verrouillage_de_la_cible_desactive_par_defaut():
+    assert not Settings.from_env({"ACQ_SOURCE": "x"}).lock_target
+    assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_LOCK_TARGET": "1"}).lock_target

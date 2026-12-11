@@ -60,7 +60,7 @@ Pour le pan/tilt réel, renseigner `ACQ_ONVIF_*` (identifiants dans `.env` seule
 
 ## Pistes d'amélioration (après la v1)
 
-- **Rester sur la même personne** : aujourd'hui le détecteur prend la posture que MediaPipe renvoie ; avec plusieurs personnes, le suivi peut changer de cible.
+- **Rester sur la même personne** : `ACQ_LOCK_TARGET=1` limite l'analyse à la zone autour de la dernière position (repli sur l'image entière si la cible reste dans la zone). Désactivé par défaut : sur un seul signeur il coûte quelques % de détections (94 % contre 97 à 100 % mesuré) ; à essayer avec deux personnes.
 - Suivi plus fluide : ordres ONVIF plus rapides (connexion persistante), puis impulsions proportionnelles à l'écart.
 - Recherche après sortie du champ : elle ne vise que le bord touché (haut, gauche, droite) pendant 3 impulsions.
 - Garde-fou du tilt en butée (ne plus réessayer quand l'écart ne diminue pas).

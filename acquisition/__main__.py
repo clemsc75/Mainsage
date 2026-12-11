@@ -41,7 +41,7 @@ def main(argv=None, env=None) -> int:
         reglages = Settings.from_env(os.environ if env is None else env)
         source = _source(reglages)
         ptz, actif = _ptz(reglages, source)
-        detecteur = PoseDetector() if reglages.detector == "pose" else HogPersonDetector()
+        detecteur = PoseDetector(verrouiller_cible=reglages.lock_target) if reglages.detector == "pose" else HogPersonDetector()
         pipeline = Pipeline(
             source=source, detector=detecteur,
             selector=FrameSelector(reglages.diff_threshold),
