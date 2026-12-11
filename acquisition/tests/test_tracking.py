@@ -117,3 +117,12 @@ def test_signeur_perdu_pendant_l_impulsion_arrete_aussitot():
     suiveur.horloge.t += 0.1
     suiveur.track(None, L, H, dt=0.1)
     assert ptz.stops == 1
+
+
+def test_chaque_decision_est_journalisee(caplog):
+    import logging
+
+    suiveur, _ = _suiveur()
+    with caplog.at_level(logging.INFO, logger="acquisition.tracking"):
+        suiveur.track(Box(1500, 440, 100, 200), L, H, dt=0.1)
+    assert any("ex=" in r.getMessage() and "pan=" in r.getMessage() for r in caplog.records)

@@ -6,12 +6,15 @@ la boucle continue a balayé la pièce (2026-12-11). On mesure, on tourne pendan
 on arrête, puis on attend que l'image rattrape le mouvement avant de mesurer à nouveau.
 """
 
+import logging
 import time
 from typing import Callable
 
 from .framing import Box, center_offset
 from .pid import Pid, PidConfig
 from .ptz import PtzController
+
+log = logging.getLogger(__name__)
 
 
 class PtzTracker:
@@ -47,6 +50,7 @@ class PtzTracker:
         ex, ey = center_offset(person, frame_w, frame_h)
         pan = self._pid_pan.update(ex, dt)
         tilt = -self._pid_tilt.update(ey, dt) if self.tilt_enabled else 0.0  # image : y vers le bas ; ONVIF : tilt > 0 vers le haut
+        log.info("décision t=%.2f ex=%.2f ey=%.2f pan=%.2f tilt=%.2f dt=%.2f", now if self._pulse is not None else self._clock(), ex, ey, pan, tilt, dt)
         if pan == 0.0 and tilt == 0.0:
             self.halt()  # une vitesse nulle n'arrête pas toujours la caméra : on envoie un vrai Stop
             return
