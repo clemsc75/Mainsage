@@ -70,7 +70,7 @@ class Settings:
             ptz_pulse=impulsion,
             ptz_settle=_nombre(env, "ACQ_PTZ_SETTLE", 2.2),
             tilt_enabled=env.get("ACQ_TILT_ENABLED", "0") in ("1", "true", "oui"),
-            pid_pan=pid, pid_tilt=replace(pid),
+            pid_pan=pid, pid_tilt=replace(pid, dead_zone=_nombre(env, "ACQ_TILT_DEAD_ZONE", 0.3)),
             onvif_host=env.get("ACQ_ONVIF_HOST"),
             onvif_port=int(_nombre(env, "ACQ_ONVIF_PORT", 8899)),
             onvif_user=utilisateur,

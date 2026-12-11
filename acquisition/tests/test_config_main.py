@@ -97,3 +97,10 @@ def test_impulsions_de_la_boucle_lente_reglables():
 def test_impulsion_invalide_refusee():
     with pytest.raises(ConfigError, match="ACQ_PTZ_PULSE"):
         Settings.from_env({"ACQ_SOURCE": "x", "ACQ_PTZ_PULSE": "0"})
+
+
+def test_zone_morte_du_tilt_plus_large_que_celle_du_pan_et_reglable():
+    s = Settings.from_env({"ACQ_SOURCE": "x"})
+    assert s.pid_tilt.dead_zone == 0.3 and s.pid_pan.dead_zone == 0.15
+    s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_TILT_DEAD_ZONE": "0.4"})
+    assert s.pid_tilt.dead_zone == 0.4
