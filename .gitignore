@@ -16,3 +16,8 @@ dist/
 .idea/
 audits/
 .claude/
+
+# Moteur : données personnelles et jeux de données (jamais commités)
+engine/data/
+engine/runs/
+*.npz

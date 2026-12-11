@@ -1,0 +1,15 @@
+[project]
+name = "lsf-engine"
+version = "0.3.0"
+description = "Moteur de reconnaissance de la LSF de Mainsage"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "numpy>=1.26",
+  "opencv-python-headless>=4.9",
+  "pydantic>=2.6",
+  "pyzmq>=26",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

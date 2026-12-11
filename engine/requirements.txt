@@ -1,0 +1,9 @@
+# Exécution et enregistrement (portable, CPU)
+numpy>=1.26
+opencv-python>=4.9
+mediapipe>=0.10.14,<0.10.30
+pydantic>=2.6
+pyzmq>=26
+torch>=2.3
+pytest>=8
+pytest-cov>=5
