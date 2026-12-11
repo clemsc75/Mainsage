@@ -4,7 +4,7 @@
 # Usage : ./publish.sh [rtsp://hote:8554/test] [images_par_seconde]
 set -euo pipefail
 URL="${1:-rtsp://localhost:8554/test}"
-FPS="${2:-25}"
+FPS="${2:-15}"
 date +%s%3N > start.txt   # instant de départ (ms), lu par la page pour estimer la latence
 BITS="geq=lum='if(lt(X,256)*lt(Y,16),255*bitand(floor(N/pow(2,floor(X/16))),1),lum(X,Y))':cb='cb(X,Y)':cr='cr(X,Y)'"
 exec ffmpeg -re -f lavfi -i "testsrc2=size=540x960:rate=${FPS}" \
