@@ -19,21 +19,24 @@ LATENCE_IMAGES = 20  # 2 s : le journal du 2026-12-11 montre que l'effet d'une c
 class PlanteCamera(PtzController):
     """Caméra simulée : tourne à la vitesse commandée jusqu'au Stop (vitesse en demi-largeurs par seconde)."""
 
-    def __init__(self, vitesse_max: float):
-        self.vitesse_max, self.v = vitesse_max, 0.0
+    def __init__(self, vitesse_max: float, quantifiee: bool = False):
+        """quantifiee : la Q5 tourne à vitesse fixe dès que l'ordre est non nul, quelle qu'en soit la valeur."""
+        self.vitesse_max, self.quantifiee, self.v = vitesse_max, quantifiee, 0.0
 
     def move(self, pan, tilt):
-        self.v = pan * self.vitesse_max
+        self.v = (self.vitesse_max if pan > 0 else -self.vitesse_max if pan < 0 else 0.0) if self.quantifiee \
+            else pan * self.vitesse_max
 
     def stop(self):
         self.v = 0.0
 
 
 def _simuler(reglages: PidConfig, vitesse_max: float, depart: float = 0.8, duree: float = 40.0,
-             pulse: float | None = 0.3, attente: float = 1.2):
+             pulse: float | None = 0.3, attente: float | None = None, quantifiee: bool = False):
     """vitesse_max : demi-largeurs d'image balayées par seconde à pleine vitesse (inconnue sur la Q5)."""
     t = [0.0]
-    camera = PlanteCamera(vitesse_max)
+    attente = _defauts_attente() if attente is None else attente
+    camera = PlanteCamera(vitesse_max, quantifiee)
     suiveur = PtzTracker(camera, reglages, reglages, pulse_s=pulse, settle_s=attente, clock=lambda: t[0])
     decalage = depart
     historique = [depart] * (LATENCE_IMAGES + 1)
@@ -50,6 +53,10 @@ def _simuler(reglages: PidConfig, vitesse_max: float, depart: float = 0.8, duree
 
 def _defauts() -> PidConfig:
     return Settings.from_env({"ACQ_SOURCE": "x"}).pid_pan
+
+
+def _defauts_attente() -> float:
+    return Settings.from_env({"ACQ_SOURCE": "x"}).ptz_settle
 
 
 @pytest.mark.parametrize("vitesse_max", [2.0, 4.0, 8.0])
@@ -75,3 +82,11 @@ def test_la_boucle_continue_en_continu_diverge_ce_qui_justifie_les_impulsions():
     fort = PidConfig(kp=1.2, ki=0, kd=0, dead_zone=0.05, output_limit=1.0, integral_limit=0.5)
     ecarts, _ = _simuler(fort, 4.0, pulse=None, attente=0.0)
     assert max(abs(e) for e in ecarts[-100:]) > 1.0
+
+
+@pytest.mark.parametrize("vitesse_max", [0.5, 1.0, 1.5])
+def test_camera_a_vitesse_fixe_et_image_en_retard_pas_de_balayage(vitesse_max):
+    """Mesure du 2026-12-11 : la Q5 fait toujours le même pas, quel que soit l'ordre, et l'image a 2 s de retard."""
+    ecarts, camera = _simuler(_defauts(), vitesse_max, duree=60.0, quantifiee=True)
+    assert max(abs(e) for e in ecarts[-200:]) <= 2 * _defauts().dead_zone
+    assert camera.v == 0.0

@@ -2,7 +2,9 @@
 
 Boucle lente par impulsions : l'image arrive avec ~0,6 s de retard (caméra, Wi-Fi, MediaMTX, OpenCV).
 Un PID qui commande en continu voit donc une position périmée et oscille ; sur la vraie caméra,
-la boucle continue a balayé la pièce (2026-12-11). On mesure, on tourne pendant une courte impulsion,
+la boucle continue a balayé la pièce (2026-12-11). Mesuré ce jour-là : image en retard de ~1,3 s, chaque
+appel ONVIF coûte ~0,5 s, et la Q5 tourne à vitesse fixe dès qu'un ordre est non nul (~0,3 demi-largeur
+d'image par impulsion de 0,3 s) : la zone morte doit donc dépasser la moitié d'un pas. On mesure, on tourne pendant une courte impulsion,
 on arrête, puis on attend que l'image rattrape le mouvement avant de mesurer à nouveau.
 """
 
@@ -19,7 +21,7 @@ log = logging.getLogger(__name__)
 
 class PtzTracker:
     def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True,
-                 tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 1.2,
+                 tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 2.2,
                  clock: Callable[[], float] = time.monotonic):
         """pulse_s=None : commande continue à chaque image (sans impulsion ni attente)."""
         self._ptz = ptz
