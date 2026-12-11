@@ -1,0 +1,61 @@
+"""Moteur de bout en bout : image -> points clés -> segmentation -> reconnaissance -> message."""
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from lsf_engine.inference import Reconnaisseur  # noqa: E402
+from lsf_engine.moteur import Moteur  # noqa: E402
+from lsf_engine.vocabulaire import Vocabulaire  # noqa: E402
+from lsf_engine.debug.publieur import PublieurDebug  # noqa: E402
+from tests.test_inference import ModeleFixe  # noqa: E402
+from tests.test_segmentation import image  # noqa: E402
+
+VOCAB = Vocabulaire(("bonjour", "merci", "oui", "non", "pardon"))
+
+
+class ExtracteurScenario:
+    """Rend, image après image, les vecteurs d'un scénario préparé ('X' mains levées, '.' repos)."""
+
+    def __init__(self, scenario):
+        self.vecteurs = [image(0.35 if c == "X" else 0.9) for c in scenario]
+        self.i = 0
+
+    def points(self, image_bgr):
+        v = self.vecteurs[self.i]
+        self.i += 1
+        return v
+
+
+def moteur(scenario, publieur=None):
+    reco = Reconnaisseur(ModeleFixe([5.0, 3.0, 2.0, 1.0, 0.0]), VOCAB, 16, "0.3.0", seuil=0.5)
+    return Moteur(ExtracteurScenario(scenario), reco, session_id="t", publieur=publieur or PublieurDebug(None))
+
+
+def jouer(m, n):
+    sortie = []
+    for k in range(n):
+        r = m.traiter_image(k, np.zeros((48, 64, 3), np.uint8))
+        if r:
+            sortie.append(r)
+    fin = m.terminer()
+    if fin:
+        sortie.append(fin)
+    return sortie
+
+
+def test_un_geste_donne_un_message():
+    scenario = "..." + "X" * 12 + "." * 12
+    (msg,) = jouer(moteur(scenario), len(scenario))
+    assert msg.top.label == "bonjour" and msg.session_id == "t"
+    assert msg.start_frame == 3 and msg.end_frame == 14
+
+
+def test_aucun_geste_aucun_message():
+    scenario = "." * 30
+    assert jouer(moteur(scenario), 30) == []
+
+
+def test_geste_en_cours_a_la_fin_est_rendu_par_terminer():
+    scenario = "..." + "X" * 12
+    assert len(jouer(moteur(scenario), len(scenario))) == 1
