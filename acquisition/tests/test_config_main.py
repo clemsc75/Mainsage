@@ -1,0 +1,50 @@
+"""Réglages par variables d'environnement et point d'entrée en ligne de commande."""
+
+import cv2
+import numpy as np
+import pytest
+import zmq
+
+from acquisition.__main__ import main
+from acquisition.config import Settings
+from acquisition.errors import ConfigError
+
+
+def test_valeurs_par_defaut():
+    s = Settings.from_env({"ACQ_SOURCE": "rtsp://127.0.0.1:8554/cam"})
+    assert s.diff_threshold == 5.0 and s.zmq_endpoint.startswith("tcp://")
+    assert s.pid_pan.dead_zone > 0
+
+
+def test_source_obligatoire():
+    with pytest.raises(ConfigError, match="ACQ_SOURCE"):
+        Settings.from_env({})
+
+
+def test_seuil_et_gains_lus_dans_l_environnement():
+    s = Settings.from_env({"ACQ_SOURCE": "v.mp4", "ACQ_DIFF_THRESHOLD": "12.5", "ACQ_PID_KP": "0.4"})
+    assert s.diff_threshold == 12.5 and s.pid_pan.kp == 0.4 and s.pid_tilt.kp == 0.4
+
+
+def test_nombre_invalide_refuse():
+    with pytest.raises(ConfigError, match="ACQ_DIFF_THRESHOLD"):
+        Settings.from_env({"ACQ_SOURCE": "v.mp4", "ACQ_DIFF_THRESHOLD": "beaucoup"})
+
+
+def test_main_traite_un_fichier_et_envoie_au_moteur(tmp_path):
+    video = tmp_path / "v.avi"
+    ecrivain = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 10, (64, 48))
+    for i in range(10):
+        ecrivain.write(np.full((48, 64, 3), i * 25, np.uint8))
+    ecrivain.release()
+    ctx = zmq.Context.instance()
+    pull = ctx.socket(zmq.PULL)
+    port = pull.bind_to_random_port("tcp://127.0.0.1")
+    pull.setsockopt(zmq.RCVTIMEO, 3000)
+    env = {"ACQ_SOURCE": str(video), "ACQ_ZMQ_ENDPOINT": f"tcp://127.0.0.1:{port}",
+           "ACQ_DIFF_THRESHOLD": "0"}
+    try:
+        assert main([], env) == 0
+        assert len(pull.recv_multipart()) == 2
+    finally:
+        pull.close()

@@ -18,3 +18,7 @@ def test_hog_ne_trouve_personne_dans_une_image_vide():
     detecteur = HogPersonDetector()
     assert isinstance(detecteur, PersonDetector)
     assert detecteur.detect(np.zeros((240, 320, 3), np.uint8)) is None
+
+
+def test_hog_ignore_une_image_plus_petite_que_sa_fenetre():
+    assert HogPersonDetector().detect(np.zeros((48, 64, 3), np.uint8)) is None

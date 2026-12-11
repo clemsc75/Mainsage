@@ -156,12 +156,12 @@ class Pipeline:
         for t in self._threads:
             t.join(timeout)
 
-    def run_until_exhausted(self, timeout: float = 60.0) -> None:
+    def run_until_exhausted(self, timeout: float | None = 60.0) -> None:
         """Lance la chaîne et attend la fin du flux (source finie) ; remonte la première erreur."""
         self.start()
-        limite = time.monotonic() + timeout
+        limite = None if timeout is None else time.monotonic() + timeout
         for t in self._threads:
-            t.join(max(limite - time.monotonic(), 0))
+            t.join(None if limite is None else max(limite - time.monotonic(), 0))
         if any(t.is_alive() for t in self._threads):
             self.stop()
             raise TimeoutError("la chaîne d'acquisition n'a pas fini dans le délai")

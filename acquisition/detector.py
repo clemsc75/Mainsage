@@ -8,6 +8,7 @@ import numpy as np
 from .framing import Box
 
 LARGEUR_DETECTION = 320
+FENETRE_HOG = (64, 128)  # largeur, hauteur minimales de l'image pour le détecteur par défaut
 
 
 class PersonDetector(ABC):
@@ -33,6 +34,8 @@ class HogPersonDetector(PersonDetector):
 
     def detect(self, image: np.ndarray) -> Box | None:
         h, w = image.shape[:2]
+        if w < FENETRE_HOG[0] or h < FENETRE_HOG[1]:
+            return None
         echelle = LARGEUR_DETECTION / w if w > LARGEUR_DETECTION else 1.0
         petite = cv2.resize(image, None, fx=echelle, fy=echelle) if echelle != 1.0 else image
         boites, _ = self._hog.detectMultiScale(petite, winStride=(8, 8))
