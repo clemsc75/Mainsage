@@ -22,6 +22,9 @@ class Settings:
     diff_threshold: float
     blur_threshold: float
     jpeg_quality: int
+    detector: str
+    smoothing_alpha: float
+    hold_frames: int
     pid_pan: PidConfig
     pid_tilt: PidConfig
     onvif_host: str | None = None
@@ -46,12 +49,18 @@ class Settings:
             morceaux = urlsplit(env["CAMERA_RTSP_URL"])
             utilisateur = utilisateur or unquote(morceaux.username or "") or None
             mot_de_passe = mot_de_passe or unquote(morceaux.password or "") or None
+        detecteur = env.get("ACQ_DETECTOR", "pose")
+        if detecteur not in ("pose", "hog"):
+            raise ConfigError(f"ACQ_DETECTOR doit valoir pose ou hog : {detecteur}")
         return cls(
             source=source,
             zmq_endpoint=env.get("ACQ_ZMQ_ENDPOINT", "tcp://127.0.0.1:5555"),
             diff_threshold=_nombre(env, "ACQ_DIFF_THRESHOLD", 5.0),
             blur_threshold=_nombre(env, "ACQ_BLUR_THRESHOLD", 100.0),
             jpeg_quality=int(_nombre(env, "ACQ_JPEG_QUALITY", 85)),
+            detector=detecteur,
+            smoothing_alpha=_nombre(env, "ACQ_SMOOTHING_ALPHA", 0.5),
+            hold_frames=int(_nombre(env, "ACQ_HOLD_FRAMES", 15)),
             pid_pan=pid, pid_tilt=replace(pid),
             onvif_host=env.get("ACQ_ONVIF_HOST"),
             onvif_port=int(_nombre(env, "ACQ_ONVIF_PORT", 8899)),

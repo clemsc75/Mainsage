@@ -132,3 +132,18 @@ def test_un_envoi_en_echec_abandonne_l_image_sans_arreter_la_chaine():
     pipe, _ = _pipeline(SourceSynthetique(10, pause=0.005), EnvoiCasse(), seuil=0.0)
     pipe.run_until_exhausted(timeout=5)
     assert pipe.stats.send_failed >= 1
+
+
+def test_le_lisseur_maintient_la_boite_pendant_un_trou_de_detection():
+    from acquisition.smoothing import BoxSmoother
+
+    boites = [Box(120, 20, 40, 60)] + [None] * 5
+    ptz = FakePtzController()
+    pipe = Pipeline(
+        source=SourceSynthetique(6, pause=0.02), detector=FakePersonDetector(boites),
+        selector=FrameSelector(threshold_percent=5.0), sender=EnvoiNote(),
+        tracker=PtzTracker(ptz, pan=PID, tilt=PID), smoother=BoxSmoother(alpha=1.0, hold_frames=10),
+        queue_size=2,
+    )
+    pipe.run_until_exhausted(timeout=5)
+    assert len(ptz.commands) >= 3  # sans maintien, la caméra recevrait un arrêt après la 1re image

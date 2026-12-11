@@ -65,3 +65,18 @@ def test_identifiants_onvif_explicites_prioritaires():
 def test_le_mot_de_passe_n_apparait_pas_dans_la_representation():
     s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_ONVIF_USER": "moi", "ACQ_ONVIF_PASSWORD": "secretXYZ"})
     assert "secretXYZ" not in repr(s)
+
+
+def test_detecteur_pose_par_defaut_et_hog_au_choix():
+    assert Settings.from_env({"ACQ_SOURCE": "x"}).detector == "pose"
+    assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_DETECTOR": "hog"}).detector == "hog"
+
+
+def test_detecteur_inconnu_refuse():
+    with pytest.raises(ConfigError, match="ACQ_DETECTOR"):
+        Settings.from_env({"ACQ_SOURCE": "x", "ACQ_DETECTOR": "yolo"})
+
+
+def test_reglages_de_lissage():
+    s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_SMOOTHING_ALPHA": "0.3", "ACQ_HOLD_FRAMES": "20"})
+    assert s.smoothing_alpha == 0.3 and s.hold_frames == 20

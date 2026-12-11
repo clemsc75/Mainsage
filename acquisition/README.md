@@ -16,7 +16,7 @@ ne s'accumule pas et la capture n'attend jamais.
 |---|---|---|
 | `sources.py` | Fichier ou RTSP avec reconnexion automatique | ACQ-01 |
 | `sharpness.py` | Netteté (variance du laplacien) | ACQ-02 |
-| `detector.py`, `framing.py` | Détection de personne (HOG OpenCV, remplaçable) et recadrage 9:16 | ACQ-03 |
+| `detector.py`, `framing.py`, `smoothing.py` | Détection du signeur (posture MediaPipe, HOG en secours), maintien et lissage de la boîte, recadrage 9:16 | ACQ-03 |
 | `pid.py`, `tracking.py`, `ptz.py`, `onvif_ptz.py` | PID, suivi pan/tilt, contrôleur ONVIF | ACQ-04 |
 | `selection.py` | Présélection par seuil de différence (%) | ACQ-05 |
 | `pipeline.py` | Les 5 threads | ACQ-07 |
@@ -33,7 +33,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pytest -q
 ```
 
-OpenCV est limité à la série 4 : la 5 ne fournit plus le détecteur HOG.
+OpenCV (contrib) est limité à la série 4, comme MediaPipe 0.10.21 (dernière version qui embarque ses modèles de posture dans le paquet, sans téléchargement).
 
 ## Lancement
 
@@ -52,5 +52,5 @@ Pour le pan/tilt réel, renseigner `ACQ_ONVIF_*` (identifiants dans `.env` seule
 - Le contrôleur ONVIF (`ContinuousMove`, `Stop`) est testé avec un faux transport SOAP, jamais
   sur la vraie caméra : le support PTZ de la Wansview Q5 reste à confirmer.
 - Les gains PID par défaut sont validés sur une boucle fermée simulée, pas sur la caméra.
-- Le détecteur HOG est un choix de départ léger ; à comparer à un autre détecteur sur vidéo réelle.
+- Le détecteur de posture est testé avec un faux moteur ; sa détection sur un signeur réel reste à mesurer.
 - La charge CPU du ThinkPad n'est pas mesurée.

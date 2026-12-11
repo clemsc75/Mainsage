@@ -16,6 +16,7 @@ from .detector import PersonDetector
 from .errors import SendError
 from .framing import signer_crop
 from .selection import FrameSelector
+from .smoothing import BoxSmoother
 from .sharpness import is_blurry
 from .sources import CameraSource
 from .tracking import PtzTracker
@@ -49,10 +50,11 @@ class Stats:
 
 class Pipeline:
     def __init__(self, source: CameraSource, detector: PersonDetector, selector: FrameSelector,
-                 sender, tracker: PtzTracker, queue_size: int = 2, blur_threshold: float = 100.0):
+                 sender, tracker: PtzTracker, queue_size: int = 2, blur_threshold: float = 100.0,
+                 smoother: BoxSmoother | None = None):
         self.source, self.detector, self.selector = source, detector, selector
         self.sender, self.tracker = sender, tracker
-        self.blur_threshold = blur_threshold
+        self.blur_threshold, self.smoother = blur_threshold, smoother
         self.stats = Stats()
         self._q_capture = queue.Queue(queue_size)
         self._q_cadre = queue.Queue(queue_size)
@@ -107,6 +109,8 @@ class Pipeline:
                     self.stats.blurry += 1
                 h, w = image.shape[:2]
                 boite = self.detector.detect(image)
+                if self.smoother is not None:
+                    boite = self.smoother.update(boite)
                 if boite is not None:
                     c = signer_crop(boite, w, h)
                     image = image[c.y:c.y + c.h, c.x:c.x + c.w]

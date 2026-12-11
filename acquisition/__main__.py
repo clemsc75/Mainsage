@@ -7,11 +7,12 @@ import sys
 import threading
 
 from .config import Settings
-from .detector import HogPersonDetector
+from .detector import HogPersonDetector, PoseDetector
 from .errors import AcquisitionError
 from .pipeline import Pipeline
 from .ptz import FakePtzController
 from .selection import FrameSelector
+from .smoothing import BoxSmoother
 from .sender import ZmqSender
 from .sources import FileSource, RtspSource
 from .tracking import PtzTracker
@@ -40,16 +41,21 @@ def main(argv=None, env=None) -> int:
         reglages = Settings.from_env(os.environ if env is None else env)
         source = _source(reglages)
         ptz, actif = _ptz(reglages, source)
+        detecteur = PoseDetector() if reglages.detector == "pose" else HogPersonDetector()
         pipeline = Pipeline(
-            source=source, detector=HogPersonDetector(),
+            source=source, detector=detecteur,
             selector=FrameSelector(reglages.diff_threshold),
             sender=ZmqSender(reglages.zmq_endpoint, quality=reglages.jpeg_quality),
             tracker=PtzTracker(ptz, reglages.pid_pan, reglages.pid_tilt, enabled=actif),
             blur_threshold=reglages.blur_threshold,
+            smoother=BoxSmoother(reglages.smoothing_alpha, reglages.hold_frames),
         )
         if threading.current_thread() is threading.main_thread():
             signal.signal(signal.SIGINT, lambda *_: pipeline.stop())
-        pipeline.run_until_exhausted(timeout=None)
+        try:
+            pipeline.run_until_exhausted(timeout=None)
+        finally:
+            detecteur.close()
     except AcquisitionError as exc:
         log.error("%s", exc)
         return 2
