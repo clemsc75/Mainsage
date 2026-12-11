@@ -47,10 +47,19 @@ acquisition/.venv/bin/python -m acquisition
 Avec un fichier vidéo comme `ACQ_SOURCE`, la correction pan/tilt est désactivée.
 Pour le pan/tilt réel, renseigner `ACQ_ONVIF_*` (identifiants dans `.env` seulement).
 
+## Mesures sur la Wansview Q5 (2026-12-11)
+
+- L'image lue par OpenCV est en retard d'environ **1,3 s** sur ce que fait la caméra.
+- Chaque ordre ONVIF met environ **0,5 s** à arriver (une impulsion de 0,3 s dure en pratique ~0,8 s).
+- La caméra tourne à **vitesse fixe** dès qu'un ordre est non nul (~0,3 demi-largeur d'image par impulsion de 0,3 s), quelle qu'en soit la valeur.
+- Elle ne gère ni `GotoHomePosition` ni `AbsoluteMove` (« Service Not Supported ») ; son service PTZ n'est annoncé que pour la catégorie « All ».
+- Un PID continu oscille avec ce retard : le suivi travaille donc **par impulsions** (0,3 s) suivies d'une pause de 2,2 s, avec une zone morte de 15 %.
+  Le recentrage prend 2 à 3 impulsions (5 à 8 s), puis la caméra reste immobile.
+- Le tilt est coupé par défaut (`ACQ_TILT_ENABLED=1` pour l'activer) : seul le pan suit le signeur.
+- Pistes pour un suivi plus réactif : un flux moins retardé (lecture RTSP sans OpenCV), des appels ONVIF plus rapides (connexion persistante).
+
 ## Non vérifié sur le matériel
 
-- Le contrôleur ONVIF (`ContinuousMove`, `Stop`) est testé avec un faux transport SOAP, jamais
-  sur la vraie caméra : le support PTZ de la Wansview Q5 reste à confirmer.
-- Les gains PID par défaut sont validés sur une boucle fermée simulée, pas sur la caméra.
-- Le détecteur de posture est testé avec un faux moteur ; sa détection sur un signeur réel reste à mesurer.
+- Le tilt automatique n'a pas été essayé avec les réglages actuels.
 - La charge CPU du ThinkPad n'est pas mesurée.
+- Le détecteur de posture est validé sur un seul signeur, dans une pièce.
