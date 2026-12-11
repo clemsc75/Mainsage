@@ -49,6 +49,13 @@ class OnvifPtzController(PtzController):
         vitesse = f'<Velocity><PanTilt x="{pan:g}" y="{tilt:g}" xmlns="{ESPACE_SCHEMA}"/></Velocity>'
         self._envoyer("ContinuousMove", f"{vitesse}<Timeout>{DELAI_SECURITE}</Timeout>")
 
+    def home(self) -> None:
+        """Position de base de la caméra ; à défaut, centre absolu (pan 0, tilt 0)."""
+        try:
+            self._envoyer("GotoHomePosition", "")
+        except PtzError:
+            self._envoyer("AbsoluteMove", f'<Position><PanTilt x="0" y="0" xmlns="{ESPACE_SCHEMA}"/></Position>')
+
     def stop(self) -> None:
         self._envoyer("Stop", "<PanTilt>true</PanTilt><Zoom>false</Zoom>")
 

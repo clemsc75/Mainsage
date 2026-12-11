@@ -99,3 +99,23 @@ def test_connecter_sans_service_ptz_leve_une_ptz_error():
 
     with pytest.raises(PtzError, match="PTZ"):
         connecter("10.42.0.59", 8899, "u", "p", client=SansPtz(charger_client_onvif()))
+
+
+def test_home_demande_la_position_de_base():
+    appels = Appels()
+    OnvifPtzController(appels, "/p", "Profile1").home()
+    assert appels.liste[0][2] == "GotoHomePosition"
+    assert "<ProfileToken>Profile1</ProfileToken>" in appels.liste[0][3]
+
+
+def test_home_se_rabat_sur_un_deplacement_absolu_au_centre():
+    class SansHome(Appels):
+        def __call__(self, chemin, espace, operation, corps=""):
+            if operation == "GotoHomePosition":
+                raise charger_client_onvif().ErreurOnvif("non supporté")
+            super().__call__(chemin, espace, operation, corps)
+
+    appels = SansHome()
+    OnvifPtzController(appels, "/p", "P").home()
+    assert appels.liste[0][2] == "AbsoluteMove"
+    assert 'x="0" y="0"' in appels.liste[0][3]
