@@ -23,8 +23,11 @@ class PtzTracker:
         ex, ey = center_offset(person, frame_w, frame_h)
         pan = self._pid_pan.update(ex, dt)
         tilt = -self._pid_tilt.update(ey, dt) if self.tilt_enabled else 0.0  # image : y vers le bas ; ONVIF : tilt > 0 vers le haut
+        if pan == 0.0 and tilt == 0.0:
+            self.halt()  # une vitesse nulle n'arrête pas toujours la caméra : on envoie un vrai Stop
+            return
         self._ptz.move(pan, tilt)
-        self._en_mouvement = pan != 0.0 or tilt != 0.0
+        self._en_mouvement = True
 
     def halt(self) -> None:
         self._pid_pan.reset()

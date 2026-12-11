@@ -25,8 +25,9 @@ def _simuler(reglages: PidConfig, vitesse_max: float, depart: float = 0.8, etape
     ecarts, commandes = [], []
     for _ in range(etapes):
         vu = max(-1.0, min(1.0, historique[-1 - LATENCE_IMAGES]))  # l'image arrive en retard
+        avant = len(ptz.commands)
         suiveur.track(Box(int(L / 2 + vu * L / 2 - 50), 440, 100, 200), L, H, DT)
-        pan, _ = ptz.commands[-1]
+        pan = ptz.commands[-1][0] if len(ptz.commands) > avant else 0.0  # pas de commande : Stop, vitesse nulle
         decalage -= pan * vitesse_max * DT
         historique.append(decalage)
         ecarts.append(decalage)

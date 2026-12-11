@@ -33,7 +33,15 @@ def test_signeur_en_haut_fait_monter_la_camera():
 def test_signeur_centre_ne_bouge_pas():
     suiveur, ptz = _suiveur()
     suiveur.track(Box(910, 440, 100, 200), L, H, dt=0.1)
-    assert ptz.commands[-1] == (0.0, 0.0)
+    assert ptz.commands == [] and ptz.stops == 0
+
+
+def test_entree_dans_la_zone_morte_envoie_un_vrai_arret():
+    """Un ContinuousMove à vitesse nulle n'arrête pas toujours la caméra : il faut Stop."""
+    suiveur, ptz = _suiveur()
+    suiveur.track(Box(1500, 440, 100, 200), L, H, dt=0.1)
+    suiveur.track(Box(910, 440, 100, 200), L, H, dt=0.1)
+    assert ptz.stops == 1 and (0.0, 0.0) not in ptz.commands
 
 
 def test_signeur_absent_arrete_la_camera():
