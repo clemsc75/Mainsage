@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 class PtzTracker:
     def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True,
-                 tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 0.7,
+                 tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 1.2,
                  clock: Callable[[], float] = time.monotonic):
         """pulse_s=None : commande continue à chaque image (sans impulsion ni attente)."""
         self._ptz = ptz

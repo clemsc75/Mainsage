@@ -89,7 +89,7 @@ def test_tilt_desactive_par_defaut_et_activable():
 
 def test_impulsions_de_la_boucle_lente_reglables():
     s = Settings.from_env({"ACQ_SOURCE": "x"})
-    assert (s.ptz_pulse, s.ptz_settle) == (0.3, 0.7)
+    assert (s.ptz_pulse, s.ptz_settle) == (0.3, 1.2)
     s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_PTZ_PULSE": "0.2", "ACQ_PTZ_SETTLE": "1.0"})
     assert (s.ptz_pulse, s.ptz_settle) == (0.2, 1.0)
 
