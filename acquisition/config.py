@@ -1,7 +1,8 @@
 """Réglages du bloc d'acquisition, lus dans l'environnement (fichier .env, jamais dans le code)."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Mapping
+from urllib.parse import unquote, urlsplit
 
 from .errors import ConfigError
 from .pid import PidConfig
@@ -26,7 +27,7 @@ class Settings:
     onvif_host: str | None = None
     onvif_port: int = 8899
     onvif_user: str | None = None
-    onvif_password: str | None = None
+    onvif_password: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -39,6 +40,12 @@ class Settings:
             output_limit=_nombre(env, "ACQ_PID_OUTPUT_LIMIT", 0.5),
             integral_limit=_nombre(env, "ACQ_PID_INTEGRAL_LIMIT", 0.5),
         )
+        utilisateur, mot_de_passe = env.get("ACQ_ONVIF_USER"), env.get("ACQ_ONVIF_PASSWORD")
+        if not (utilisateur and mot_de_passe) and env.get("CAMERA_RTSP_URL"):
+            # Même compte local que le flux de la caméra, déjà dans le .env de l'outil du point d'accès.
+            morceaux = urlsplit(env["CAMERA_RTSP_URL"])
+            utilisateur = utilisateur or unquote(morceaux.username or "") or None
+            mot_de_passe = mot_de_passe or unquote(morceaux.password or "") or None
         return cls(
             source=source,
             zmq_endpoint=env.get("ACQ_ZMQ_ENDPOINT", "tcp://127.0.0.1:5555"),
@@ -48,6 +55,6 @@ class Settings:
             pid_pan=pid, pid_tilt=replace(pid),
             onvif_host=env.get("ACQ_ONVIF_HOST"),
             onvif_port=int(_nombre(env, "ACQ_ONVIF_PORT", 8899)),
-            onvif_user=env.get("ACQ_ONVIF_USER"),
-            onvif_password=env.get("ACQ_ONVIF_PASSWORD"),
+            onvif_user=utilisateur,
+            onvif_password=mot_de_passe,
         )

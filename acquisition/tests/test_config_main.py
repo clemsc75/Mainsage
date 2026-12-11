@@ -48,3 +48,20 @@ def test_main_traite_un_fichier_et_envoie_au_moteur(tmp_path):
         assert len(pull.recv_multipart()) == 2
     finally:
         pull.close()
+
+
+def test_identifiants_onvif_repris_de_camera_rtsp_url_si_absents():
+    s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_ONVIF_HOST": "10.42.0.59",
+                           "CAMERA_RTSP_URL": "rtsp://admin:p%40ss@10.42.0.59:554/live/ch0"})
+    assert (s.onvif_user, s.onvif_password) == ("admin", "p@ss")
+
+
+def test_identifiants_onvif_explicites_prioritaires():
+    s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_ONVIF_USER": "moi", "ACQ_ONVIF_PASSWORD": "mdp",
+                           "CAMERA_RTSP_URL": "rtsp://admin:autre@10.42.0.59:554/x"})
+    assert (s.onvif_user, s.onvif_password) == ("moi", "mdp")
+
+
+def test_le_mot_de_passe_n_apparait_pas_dans_la_representation():
+    s = Settings.from_env({"ACQ_SOURCE": "x", "ACQ_ONVIF_USER": "moi", "ACQ_ONVIF_PASSWORD": "secretXYZ"})
+    assert "secretXYZ" not in repr(s)
