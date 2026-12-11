@@ -42,7 +42,7 @@ class Settings:
             raise ConfigError("ACQ_SOURCE est obligatoire (URL RTSP de MediaMTX ou chemin d'un fichier vidéo)")
         pid = PidConfig(
             kp=_nombre(env, "ACQ_PID_KP", 0.5), ki=_nombre(env, "ACQ_PID_KI", 0.0),
-            kd=_nombre(env, "ACQ_PID_KD", 0.0), dead_zone=_nombre(env, "ACQ_PID_DEAD_ZONE", 0.15),
+            kd=_nombre(env, "ACQ_PID_KD", 0.0), dead_zone=_nombre(env, "ACQ_PID_DEAD_ZONE", 0.2),
             output_limit=_nombre(env, "ACQ_PID_OUTPUT_LIMIT", 0.4),
             integral_limit=_nombre(env, "ACQ_PID_INTEGRAL_LIMIT", 0.5),
         )

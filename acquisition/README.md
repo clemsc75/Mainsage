@@ -53,7 +53,7 @@ Pour le pan/tilt réel, renseigner `ACQ_ONVIF_*` (identifiants dans `.env` seule
 - Chaque ordre ONVIF met environ **0,5 s** à arriver (une impulsion de 0,3 s dure en pratique ~0,8 s).
 - La caméra tourne à **vitesse fixe** dès qu'un ordre est non nul (~0,3 demi-largeur d'image par impulsion de 0,3 s), quelle qu'en soit la valeur.
 - Elle ne gère ni `GotoHomePosition` ni `AbsoluteMove` (« Service Not Supported ») ; son service PTZ n'est annoncé que pour la catégorie « All ».
-- Un PID continu oscille avec ce retard : le suivi travaille donc **par impulsions** (0,3 s) suivies d'une pause de 2,2 s, avec une zone morte de 15 %.
+- Un PID continu oscille avec ce retard : le suivi travaille donc **par impulsions** (0,3 s) suivies d'une pause de 2,2 s, avec une zone morte de 20 %.
   Le recentrage prend 2 à 3 impulsions (5 à 8 s), puis la caméra reste immobile.
 - Le tilt est coupé par défaut (`ACQ_TILT_ENABLED=1` pour l'activer) : seul le pan suit le signeur.
 - Pistes pour un suivi plus réactif : un flux moins retardé (lecture RTSP sans OpenCV), des appels ONVIF plus rapides (connexion persistante).

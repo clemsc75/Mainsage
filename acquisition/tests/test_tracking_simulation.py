@@ -95,7 +95,7 @@ def test_camera_a_vitesse_fixe_et_image_en_retard_pas_de_balayage(vitesse_max):
 def test_tilt_pas_plus_grand_que_la_zone_morte_oscille_et_justifie_une_zone_morte_propre_au_tilt():
     """Journal du 2026-12-11 : un pas de tilt vaut ~0,43 (demi-hauteur d'image) ; avec la zone morte du pan
     (0,15), ey alterne entre -0,25 et +0,2 sans fin."""
-    pan = Settings.from_env({"ACQ_SOURCE": "x"}).pid_pan
+    pan = PidConfig(kp=0.5, ki=0, kd=0, dead_zone=0.15, output_limit=0.4, integral_limit=0.5)
     ecarts, _ = _simuler(pan, 1.43, depart=0.25, quantifiee=True)
     traversees = sum(1 for a, b in zip(ecarts[:300], ecarts[1:300]) if a * b < 0)
     assert traversees >= 3  # la cible passe plusieurs fois de part et d'autre du centre
