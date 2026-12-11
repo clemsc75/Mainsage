@@ -50,3 +50,52 @@ def test_erreur_onvif_devient_une_ptz_error():
     erreur = charger_client_onvif().ErreurOnvif("refus")
     with pytest.raises(PtzError, match="refus"):
         OnvifPtzController(Appels(erreur), "/p", "P").move(0.1, 0.1)
+
+
+class _FauxClient:
+    """Imite la Q5 : le service PTZ n'est annoncé que pour la catégorie All."""
+
+    def __init__(self, onvif):
+        import xml.etree.ElementTree as ET
+
+        self._ET, self._onvif, self.categories = ET, onvif, []
+        self.appels_ptz: list[str] = []
+
+    def synchroniser_horloge(self):
+        return None
+
+    def chemin_media(self):
+        return "/onvif/device_service"
+
+    def profils(self, chemin):
+        return [type("P", (), {"jeton": "Profile1"})()]
+
+    def appeler(self, chemin, espace, operation, corps=""):
+        ns = self._onvif.NS["tt"]
+        if operation == "GetCapabilities":
+            self.categories.append(corps)
+            ptz = (f'<tt:PTZ xmlns:tt="{ns}"><tt:XAddr>http://10.42.0.59:8899/onvif/device_service</tt:XAddr></tt:PTZ>'
+                   if "All" in corps else "")
+            return self._ET.fromstring(f"<Capabilities>{ptz}</Capabilities>")
+        self.appels_ptz.append(operation)
+
+
+def test_connecter_demande_toutes_les_categories_car_la_q5_ne_repond_pas_a_ptz_seul():
+    from acquisition.onvif_ptz import connecter
+
+    faux = _FauxClient(charger_client_onvif())
+    ptz = connecter("10.42.0.59", 8899, "u", "p", client=faux)
+    assert "<Category>All</Category>" in faux.categories[0]
+    ptz.move(0.1, 0)
+    assert faux.appels_ptz == ["ContinuousMove"]
+
+
+def test_connecter_sans_service_ptz_leve_une_ptz_error():
+    from acquisition.onvif_ptz import connecter
+
+    class SansPtz(_FauxClient):
+        def appeler(self, chemin, espace, operation, corps=""):
+            return self._ET.fromstring("<Capabilities/>")
+
+    with pytest.raises(PtzError, match="PTZ"):
+        connecter("10.42.0.59", 8899, "u", "p", client=SansPtz(charger_client_onvif()))

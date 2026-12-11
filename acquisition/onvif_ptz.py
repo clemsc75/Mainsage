@@ -53,13 +53,16 @@ class OnvifPtzController(PtzController):
         self._envoyer("Stop", "<PanTilt>true</PanTilt><Zoom>false</Zoom>")
 
 
-def connecter(hote: str, port: int, utilisateur: str, mot_de_passe: str) -> OnvifPtzController:
-    """Découvre le service PTZ et le premier profil de la caméra (non vérifié sur le matériel)."""
+def connecter(hote: str, port: int, utilisateur: str, mot_de_passe: str, client=None) -> OnvifPtzController:
+    """Découvre le service PTZ et le premier profil de la caméra.
+
+    La Wansview Q5 n'annonce son service PTZ que pour la catégorie « All » (constaté le 2026-12-11).
+    """
     onvif = charger_client_onvif()
-    client = onvif.ClientOnvif(hote, port, utilisateur, mot_de_passe)
+    client = client or onvif.ClientOnvif(hote, port, utilisateur, mot_de_passe)
     client.synchroniser_horloge()
     try:
-        capacites = client.appeler(onvif.CHEMIN_SERVICE, "tds", "GetCapabilities", "<Category>PTZ</Category>")
+        capacites = client.appeler(onvif.CHEMIN_SERVICE, "tds", "GetCapabilities", "<Category>All</Category>")
         adresse = capacites.findtext(".//tt:PTZ/tt:XAddr", namespaces=onvif.NS)
         if not adresse:
             raise PtzError("la caméra n'annonce pas de service PTZ")
