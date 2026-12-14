@@ -57,3 +57,11 @@ def test_estimer_fps():
 def test_estimer_fps_avec_trop_peu_d_images():
     with pytest.raises(EnregistrementError):
         estimer_fps([1.0])
+
+
+def test_delai_depasse_leve_une_erreur_distincte_des_autres(paire):
+    from lsf_engine.errors import AucuneImageError
+
+    src, _ = paire
+    with pytest.raises(AucuneImageError):
+        src.lire()

@@ -107,3 +107,51 @@ def test_la_relecture_affiche_les_images_du_clip(tmp_path):
 
     jouer_mot(session, guide, Source(), horloge=Horloge(), afficher=afficher, ecrire=ecrire_faux)
     assert len(vues) > 3 and all(v is not None and v.shape == (8, 6, 3) for v in vues)
+
+
+def test_une_source_muette_pendant_l_attente_ne_plante_pas_et_on_peut_quitter(tmp_path):
+    from lsf_engine.errors import AucuneImageError
+
+    class Muette:
+        def lire(self):
+            raise AucuneImageError("rien")
+
+        def fermer(self):
+            pass
+
+    session, guide = preparer(tmp_path, 1)
+    vues = []
+
+    def afficher(etat, image):
+        vues.append(image)
+        return "q" if len(vues) >= 3 else None
+
+    n = jouer_mot(session, guide, Muette(), horloge=Horloge(), afficher=afficher, ecrire=ecrire_faux)
+    assert n == 0 and vues == [None, None, None]
+
+
+def test_l_attente_garde_la_derniere_image_recue(tmp_path):
+    from lsf_engine.errors import AucuneImageError
+
+    class Intermittente:
+        def __init__(self):
+            self.n = 0
+
+        def lire(self):
+            self.n += 1
+            if self.n == 1:
+                return np.ones((8, 6, 3), np.uint8)
+            raise AucuneImageError("rien")
+
+        def fermer(self):
+            pass
+
+    session, guide = preparer(tmp_path, 1)
+    vues = []
+
+    def afficher(etat, image):
+        vues.append(image)
+        return "q" if len(vues) >= 3 else None
+
+    jouer_mot(session, guide, Intermittente(), horloge=Horloge(), afficher=afficher, ecrire=ecrire_faux)
+    assert vues[0] is not None and vues[1] is vues[0] and vues[2] is vues[0]

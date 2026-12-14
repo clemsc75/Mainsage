@@ -7,7 +7,7 @@ from typing import Callable
 
 import numpy as np
 
-from ..errors import EnregistrementError
+from ..errors import AucuneImageError, EnregistrementError
 from .capture import SourceVideo
 
 
@@ -17,7 +17,10 @@ def capturer_duree(source: SourceVideo, duree_s: float, horloge: Callable[[], fl
     debut = horloge()
     images: list[np.ndarray] = []
     while (maintenant := horloge()) - debut < duree_s:
-        image = source.lire()
+        try:
+            image = source.lire()
+        except AucuneImageError:
+            continue  # trou dans le flux : le temps continue de s'écouler, le clip aura moins d'images
         if image is None:
             break
         images.append(image)

@@ -22,6 +22,8 @@ import time
 import unicodedata
 from pathlib import Path
 
+import numpy as np
+
 from ..errors import MoteurError
 from ..vocabulaire import Vocabulaire
 from .capture import SourceOpenCV
@@ -40,7 +42,7 @@ HAUTEUR_MAX = 720  # pixels : au-delà, une image recadrée 9:16 déborde de l'�
 
 def ouvrir_source(origine: str):
     if origine.startswith("zmq://"):
-        return SourceZmq(origine[len("zmq://"):])
+        return SourceZmq(origine[len("zmq://"):], delai_ms=1000)  # court : la fenêtre doit rester réactive
     return SourceOpenCV(int(origine) if origine.isdigit() else origine)
 
 
@@ -66,8 +68,10 @@ def _afficheur(signe: str, demo: BoucleDemo | None = None, manuel: bool = False)
     cv2.namedWindow(FENETRE, cv2.WINDOW_NORMAL)  # redimensionnable à la souris
 
     def afficher(etat: Etat, image):
-        if image is None:
-            return None
+        if image is None:  # rien reçu encore : fenêtre vivante quand même, pour pouvoir quitter avec « q »
+            image = np.zeros((270, 480, 3), np.uint8)
+            cv2.putText(image, "En attente des images de l'acquisition...", (10, 140),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
         vue = reduire(image, HAUTEUR_MAX).copy()
         h, w = vue.shape[:2]
         echelle = max(w / 640, 0.5)

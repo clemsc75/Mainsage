@@ -8,6 +8,7 @@ from typing import Callable
 
 import numpy as np
 
+from ..errors import AucuneImageError
 from .capture import SourceVideo
 from .clip import capturer_duree, ecrire_clip
 from .guide import Etat, Guide, Phase
@@ -34,6 +35,7 @@ def jouer_mot(
     enregistres = 0
     dernier: tuple[Path, list[np.ndarray], float] | None = None  # chemin, images, cadence du clip à relire
     debut_relecture: float | None = None
+    derniere: np.ndarray | None = None
     while True:
         etat = guide.avancer(horloge())
         if etat.phase is Phase.TERMINE:
@@ -54,7 +56,11 @@ def jouer_mot(
             if apres_clip:
                 apres_clip(chemin)
             continue
-        image = source.lire()
+        try:
+            image = source.lire()
+            derniere = image if image is not None else derniere
+        except AucuneImageError:
+            image = derniere  # flux interrompu : on garde la dernière image et la fenêtre reste réactive
         if etat.phase is Phase.RELECTURE and dernier:
             _, clip, cadence = dernier
             maintenant = horloge()

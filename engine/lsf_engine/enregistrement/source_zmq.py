@@ -9,7 +9,7 @@ import json
 import numpy as np
 import zmq
 
-from ..errors import EnregistrementError
+from ..errors import AucuneImageError, EnregistrementError
 
 
 def estimer_fps(horodatages: list[float]) -> float:
@@ -41,7 +41,7 @@ class SourceZmq:
         try:
             entete, jpeg = self._socket.recv_multipart()
         except zmq.Again as e:
-            raise EnregistrementError(
+            raise AucuneImageError(
                 "Aucune image reçue : le module acquisition tourne-t-il (ACQ_ZMQ_ENDPOINT) ?"
             ) from e
         except ValueError as e:
