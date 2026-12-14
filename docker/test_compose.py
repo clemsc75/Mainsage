@@ -11,11 +11,11 @@ SERVICES = COMPOSE["services"]
 
 
 def test_un_conteneur_par_bloc():
-    assert set(SERVICES) == {"mediamtx", "acquisition", "moteur", "backend", "frontend"}
+    assert set(SERVICES) == {"mediamtx", "acquisition", "moteur", "backend", "frontend", "logs"}
 
 
 def test_les_dockerfiles_existent():
-    for nom in ("acquisition", "moteur", "backend"):
+    for nom in ("acquisition", "moteur", "backend", "logs"):
         chemin = SERVICES[nom]["build"]["dockerfile"]
         assert (RACINE / chemin).is_file(), chemin
 
@@ -52,3 +52,12 @@ def test_env_example_couvre_les_variables_du_compose():
     exemple = (RACINE / ".env.example").read_text(encoding="utf-8")
     for nom in set(re.findall(r"\$\{([A-Z_]+)(?::?[-?][^}]*)?\}", texte)):
         assert re.search(rf"^#?\s*{nom}=", exemple, re.M), f"{nom} absent de .env.example"
+
+
+def test_les_blocs_envoient_leurs_logs_au_conteneur_logs():
+    for nom in ("acquisition", "moteur", "backend"):
+        assert SERVICES[nom]["environment"]["MAINSAGE_LOG_URL"] == "http://logs:9880/logs", nom
+
+
+def test_le_collecteur_n_est_publie_qu_en_local():
+    assert all(str(p).startswith("127.0.0.1:") for p in SERVICES["logs"]["ports"])

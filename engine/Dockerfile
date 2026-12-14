@@ -8,6 +8,7 @@ COPY engine/requirements.txt .
 RUN grep -v '^pytest' requirements.txt > run.txt \
     && pip install --extra-index-url https://download.pytorch.org/whl/cpu -r run.txt
 COPY engine/ .
+COPY mainsage_logs/ /app/mainsage_logs/
 RUN useradd --system --uid 10001 mainsage
 USER mainsage
 EXPOSE 5555

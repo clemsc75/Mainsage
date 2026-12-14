@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 COPY backend/requirements.txt .
 RUN pip install -r requirements.txt
 COPY backend/ .
+COPY mainsage_logs/ /app/mainsage_logs/
 RUN useradd --system --uid 10001 mainsage && mkdir /donnees && chown mainsage /donnees
 USER mainsage
 EXPOSE 8000

@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libgl1 l
 COPY acquisition/requirements.txt acquisition/requirements.txt
 RUN pip install -r acquisition/requirements.txt
 COPY acquisition/ acquisition/
+COPY mainsage_logs/ mainsage_logs/
 RUN useradd --system --uid 10001 mainsage
 USER mainsage
 CMD ["python", "-m", "acquisition"]

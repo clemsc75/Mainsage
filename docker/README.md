@@ -16,6 +16,10 @@ docker compose up --build
 - Pour un navigateur sur une autre machine, renseigner `WEBRTC_HOTE` (adresse de l'hôte) et `CORS_ORIGINES`. Le script du front vise `localhost:8000` : à adapter côté front si besoin.
 - La caméra n'accepte qu'une connexion RTSP : seule MediaMTX s'y connecte.
 
+## Journal centralisé
+
+Le conteneur `logs` reçoit les lignes JSON de `acquisition`, `moteur` et `backend` (variable `MAINSAGE_LOG_URL`) et les range par source dans `MAINSAGE_LOG_DIR` (par défaut `../mainsage-logs`, à côté du dépôt). Lecture : `python -m mainsage_logs -n 100` (voir `mainsage_logs/README.md`). Les scripts lancés hors Docker (enregistreur, acquisition locale) envoient au même collecteur avec `MAINSAGE_LOG_URL=http://localhost:9880/logs` ; si le conteneur est absent, ils écrivent dans le même dossier. Le port 9880 n'est publié que sur `127.0.0.1`.
+
 ## Tests du compose
 
 ```bash
