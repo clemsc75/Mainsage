@@ -17,7 +17,7 @@ testpaths = ["tests"]
 # Couverture de la logique métier : le matériel (caméra, MediaPipe) et les couches
 # d'affichage fines (OpenCV, Tkinter, lignes de commande) sont exclus (cahier des charges, § 4).
 [tool.coverage.run]
-omit = ["lsf_engine/debug/interface_tk.py", "lsf_engine/enregistrement/cli.py"]
+omit = ["lsf_engine/debug/interface_tk.py", "lsf_engine/enregistrement/cli.py", "lsf_engine/enregistrement/guide_cli.py"]
 
 [tool.coverage.report]
 exclude_also = [

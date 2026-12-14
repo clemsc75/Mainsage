@@ -1,0 +1,152 @@
+"""Enregistreur guidé : on choisit un mot, l'outil enchaîne les consignes et filme tout seul.
+
+    python -m lsf_engine.enregistrement.guide_cli --signeur s01 --source zmq://tcp://127.0.0.1:5555
+
+Sources : `zmq://<adresse>` (images suivies et recadrées par le module acquisition, qui s'y connecte),
+indice de webcam, fichier ou URL RTSP. Le clavier ne sert qu'à choisir le mot ; pendant l'exercice
+chaque capture dure 3 s et s'arrête seule. `q` dans la fenêtre pendant une préparation interrompt le mot.
+Couche fine (terminal, fenêtre OpenCV) : la logique testée est dans `guide`, `seance` et `session`.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import unicodedata
+from pathlib import Path
+
+from ..errors import MoteurError
+from ..vocabulaire import Vocabulaire
+from .capture import SourceOpenCV
+from .cli import _demander_consentement
+from .consignes import plan_consignes
+from .guide import Etat, Guide, Phase
+from .seance import jouer_mot
+from .session import SessionEnregistrement
+from .source_zmq import SourceZmq
+
+log = logging.getLogger("lsf_engine.enregistrement")
+FENETRE = "Enregistreur guide LSF"
+
+
+def ouvrir_source(origine: str):
+    if origine.startswith("zmq://"):
+        return SourceZmq(origine[len("zmq://"):])
+    return SourceOpenCV(int(origine) if origine.isdigit() else origine)
+
+
+def _ascii(texte: str) -> str:
+    """cv2.putText ne sait pas afficher les accents ni les guillemets français."""
+    texte = texte.replace("«", '"').replace("»", '"')
+    return unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode()
+
+
+def _afficheur(signe: str):
+    import cv2
+
+    def afficher(etat: Etat, image):
+        if image is None:
+            return None
+        vue = image.copy()
+        h, w = vue.shape[:2]
+        echelle = max(w / 640, 0.5)
+        if etat.phase is Phase.CAPTURE:
+            couleur, titre = (0, 0, 255), "REC  %.1f s" % max(etat.restant, 0)
+        elif etat.phase is Phase.PAUSE:
+            couleur, titre = (0, 200, 0), "Bien. Baisse les mains."
+        else:
+            couleur, titre = (0, 200, 255), "Prepare-toi : %d" % int(etat.restant + 0.999)
+        cv2.rectangle(vue, (0, 0), (w, int(95 * echelle)), (0, 0, 0), -1)
+        cv2.putText(vue, _ascii(etat.consigne.texte) if etat.consigne else "", (8, int(28 * echelle)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6 * echelle, (255, 255, 255), 1)
+        cv2.putText(vue, titre, (8, int(60 * echelle)), cv2.FONT_HERSHEY_SIMPLEX, 0.9 * echelle, couleur, 2)
+        cv2.putText(vue, "%s  %d/%d" % (_ascii(signe), etat.index + 1, etat.total), (8, int(88 * echelle)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6 * echelle, (255, 255, 255), 1)
+        if etat.phase is Phase.CAPTURE:
+            cv2.circle(vue, (w - 25, 25), 12, (0, 0, 255), -1)
+        cv2.imshow(FENETRE, vue)
+        touche = cv2.waitKey(1) & 0xFF
+        # Pas de « q » pendant une capture : un geste vers le clavier ne doit jamais être filmé.
+        return "q" if touche == ord("q") and etat.phase is not Phase.CAPTURE else None
+
+    return afficher
+
+
+def _menu(session: SessionEnregistrement, vocab: Vocabulaire, cible: int) -> str:
+    compteurs = session.compteurs()
+    print("\nMots (nombre d'exemples / cible %d) :" % cible)
+    for i, s in enumerate(vocab.signes, 1):
+        print(f"  {i:2d}) {s:<20} {compteurs.get(s, 0)}")
+    return input("Numéro d'un mot à continuer, ou un nouveau mot (vide pour quitter) : ").strip()
+
+
+def _choisir(reponse: str, vocab: Vocabulaire, vocab_chemin: Path) -> tuple[str, Vocabulaire]:
+    if reponse.isdigit() and 1 <= int(reponse) <= len(vocab):
+        return vocab.signes[int(reponse) - 1], vocab
+    mot = reponse.strip().lower()
+    if mot in vocab.signes:
+        return mot, vocab
+    vocab = vocab.avec(mot)
+    vocab.ecrire(vocab_chemin)
+    print(f"Nouveau mot « {mot} » ajouté au vocabulaire.")
+    return mot, vocab
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p.add_argument("--signeur", required=True, help="code anonyme du signeur (s01, s02…)")
+    p.add_argument("--source", default="zmq://tcp://127.0.0.1:5555")
+    p.add_argument("--racine", default="data/enregistrements", type=Path)
+    p.add_argument("--vocabulaire", default="config/vocabulaire.json", type=Path)
+    p.add_argument("--cible", type=int, default=24, help="exemples visés par mot et par signeur (défaut 24)")
+    p.add_argument("--preparation", type=float, default=3.0)
+    p.add_argument("--duree", type=float, default=3.0)
+    p.add_argument("--points", type=Path, help="si donné, extrait les points clés des nouveaux clips ici")
+    p.add_argument("--complexite", type=int, default=1, choices=(0, 1, 2))
+    args = p.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    try:
+        vocab = Vocabulaire.depuis_fichier(args.vocabulaire)
+        session = SessionEnregistrement(args.racine, vocab, args.signeur, _demander_consentement(args.signeur))
+        source = ouvrir_source(args.source)
+        try:
+            while reponse := _menu(session, vocab, args.cible):
+                mot, vocab = _choisir(reponse, vocab, args.vocabulaire)
+                session.vocabulaire = vocab
+                deja = session.nombre_exemples_signeur(mot)
+                consignes = plan_consignes(mot, deja, args.cible)
+                if not consignes:
+                    print(f"« {mot} » a déjà {deja} exemples pour {args.signeur}.")
+                    continue
+                print(f"\n{len(consignes)} exemples à faire. Regarde la fenêtre : tout est automatique.")
+                guide = Guide(mot, consignes, args.preparation, args.duree)
+                jouer_mot(session, guide, source, afficher=_afficheur(mot))
+                if args.points:
+                    _extraire(args)
+        finally:
+            source.fermer()
+            import cv2
+
+            cv2.destroyAllWindows()
+    except MoteurError as e:
+        log.error("%s", e)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+def _extraire(args) -> None:
+    from ..extraction_lot import extraire_lot, lister_enregistrements
+    from ..keypoints import ExtracteurMediaPipe
+
+    extracteur = ExtracteurMediaPipe(args.complexite)
+    try:
+        n = extraire_lot(lister_enregistrements(args.racine), args.points, extracteur)
+        log.info("%d clips ajoutés aux points clés (%s)", n, args.points)
+    finally:
+        extracteur.fermer()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
