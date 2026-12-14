@@ -138,3 +138,50 @@ def test_exception_fatale_est_journalisee(tmp_path, monkeypatch):
         sys.excepthook(*sys.exc_info())
     ligne = _lignes(tmp_path, "acq")[-1]
     assert ligne["niveau"] == "CRITICAL" and "RuntimeError" in ligne["exc"] and "u:p" not in ligne["exc"]
+
+
+# --- envoi au collecteur HTTP, avec repli sur le fichier local ---
+
+import http.server
+import threading
+
+from mainsage_logs.journal import vider_envois
+
+
+class _Collecteur(http.server.BaseHTTPRequestHandler):
+    recus: list = []
+
+    def do_POST(self):
+        corps = self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8")
+        type(self).recus += [json.loads(l) for l in corps.splitlines() if l]
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, *_):
+        pass
+
+
+@pytest.fixture
+def collecteur():
+    _Collecteur.recus = []
+    serveur = http.server.HTTPServer(("127.0.0.1", 0), _Collecteur)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{serveur.server_port}/logs"
+    serveur.shutdown()
+
+
+def test_envoie_au_collecteur_sans_ecrire_le_fichier(tmp_path, collecteur):
+    configurer("acq", env={"MAINSAGE_LOG_DIR": str(tmp_path), "MAINSAGE_LOG_URL": collecteur}, console=False)
+    logging.getLogger("x").warning("vers le collecteur rtsp://u:p@cam/x")
+    vider_envois()
+    assert [e["msg"] for e in _Collecteur.recus] == ["vers le collecteur rtsp://***@cam/x"]
+    assert _Collecteur.recus[0]["source"] == "acq"
+    assert not (tmp_path / "acq.jsonl").exists()
+
+
+def test_repli_sur_le_fichier_si_collecteur_absent(tmp_path):
+    env = {"MAINSAGE_LOG_DIR": str(tmp_path), "MAINSAGE_LOG_URL": "http://127.0.0.1:9/logs"}
+    configurer("acq", env=env, console=False)
+    logging.getLogger("x").warning("perdu sinon")
+    vider_envois()
+    assert [l["msg"] for l in _lignes(tmp_path, "acq")] == ["perdu sinon"]

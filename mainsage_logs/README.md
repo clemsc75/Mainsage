@@ -18,6 +18,13 @@ configurer("acquisition")
 - Une ligne = un objet JSON : `t` (UTC), `source`, `niveau`, `logger`, `msg`, et `exc` pour une exception.
   Les exceptions qui terminent le programme sont aussi journalisées (niveau CRITICAL).
 
+## Collecteur (conteneur `logs` du Compose)
+
+Avec `MAINSAGE_LOG_URL=http://localhost:9880/logs`, les programmes envoient leurs lignes au collecteur
+(`python -m mainsage_logs.collecteur`, port 9880, variable `MAINSAGE_LOG_PORT`) qui les range dans le même
+dossier. Si le collecteur est absent, lent ou en erreur, la ligne est écrite dans le fichier local
+(le collecteur n'est plus essayé pendant 15 s) : aucun log n'est perdu et le programme n'est jamais bloqué.
+
 ## Lire les logs
 
 ```bash
