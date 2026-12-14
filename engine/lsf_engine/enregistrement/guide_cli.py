@@ -31,7 +31,9 @@ from .cli import _demander_consentement
 from .consignes import plan_consignes
 from .reference import BoucleDemo, charger_demo, composer, reduire, trouver_demos
 from .guide import Etat, Guide, Phase
+from .historique import parcourir, prochain_code_signeur, signeurs_existants
 from .seance import jouer_mot
+from .selection import choisir_signe, choisir_signeur
 from .session import SessionEnregistrement
 from .source_zmq import SourceZmq
 from ..journal import configurer_journal
@@ -124,11 +126,36 @@ def _fermer_fenetre() -> None:
 
 
 def _menu(session: SessionEnregistrement, vocab: Vocabulaire, cible: int) -> str:
-    compteurs = session.compteurs()
-    print("\nMots (nombre d'exemples / cible %d) :" % cible)
+    print(f"\nSigneur {session.signeur_id} - mots (vos exemples / cible {cible}) :")
     for i, s in enumerate(vocab.signes, 1):
-        print(f"  {i:2d}) {s:<20} {compteurs.get(s, 0)}")
-    return input("Numéro d'un mot à continuer, ou un nouveau mot (vide pour quitter) : ").strip()
+        print(f"  {i:2d}) {s:<20} {session.nombre_exemples_signeur(s)}")
+    return input("Numéro ou mot à enregistrer, h = historique, s = changer de signeur, Entrée = quitter : ").strip()
+
+
+def _rejouer(chemin: Path) -> None:
+    """Rejoue un exemple enregistré en boucle dans une fenêtre ; q la ferme."""
+    import cv2
+
+    boucle = charger_demo(chemin)
+    cv2.namedWindow(FENETRE, cv2.WINDOW_NORMAL)
+    debut = time.monotonic()
+    try:
+        while True:
+            vue = reduire(boucle.image(time.monotonic()), HAUTEUR_MAX).copy()
+            cv2.putText(vue, "q = fermer", (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+            cv2.imshow(FENETRE, vue)
+            if cv2.waitKey(30) & 0xFF == ord("q") or time.monotonic() - debut > 600:
+                return
+    finally:
+        _fermer_fenetre()
+
+
+def _ouvrir_session(args, vocab: Vocabulaire, signeur: str) -> SessionEnregistrement:
+    return SessionEnregistrement(args.racine, vocab, signeur, _demander_consentement(signeur))
+
+
+def _nouveau_signeur(args) -> str:
+    return choisir_signeur(signeurs_existants(args.racine), prochain_code_signeur(args.racine), input, print)
 
 
 def _choisir(reponse: str, vocab: Vocabulaire, vocab_chemin: Path) -> tuple[str, Vocabulaire]:
@@ -145,7 +172,7 @@ def _choisir(reponse: str, vocab: Vocabulaire, vocab_chemin: Path) -> tuple[str,
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    p.add_argument("--signeur", required=True, help="code anonyme du signeur (s01, s02…)")
+    p.add_argument("--signeur", help="code anonyme du signeur (s01, s02…) ; sans lui, l'outil demande qui enregistre")
     p.add_argument("--source", default="zmq://tcp://127.0.0.1:5555")
     p.add_argument("--racine", default="data/enregistrements", type=Path)
     p.add_argument("--vocabulaire", default="config/vocabulaire.json", type=Path)
@@ -160,16 +187,27 @@ def main(argv: list[str] | None = None) -> int:
     configurer_journal("enregistreur")
     try:
         vocab = Vocabulaire.depuis_fichier(args.vocabulaire)
-        session = SessionEnregistrement(args.racine, vocab, args.signeur, _demander_consentement(args.signeur))
+        session = _ouvrir_session(args, vocab, args.signeur or _nouveau_signeur(args))
         source = ouvrir_source(args.source)
         try:
             while reponse := _menu(session, vocab, args.cible):
+                if reponse.lower() == "h":
+                    parcourir(session, args.points, input, print, _rejouer)
+                    continue
+                if reponse.lower() == "s":
+                    session = _ouvrir_session(args, vocab, _nouveau_signeur(args))
+                    continue
+                if reponse.isdigit() and not 1 <= int(reponse) <= len(vocab):
+                    print("Numéro hors liste.")
+                    continue
+                if not reponse.isdigit() and reponse.strip().lower() not in vocab.signes:
+                    reponse = choisir_signe(reponse.strip().lower(), args.demo, input, print)
                 mot, vocab = _choisir(reponse, vocab, args.vocabulaire)
                 session.vocabulaire = vocab
                 deja = session.nombre_exemples_signeur(mot)
                 consignes = plan_consignes(mot, deja, args.cible)
                 if not consignes:
-                    print(f"« {mot} » a déjà {deja} exemples pour {args.signeur}.")
+                    print(f"« {mot} » a déjà {deja} exemples pour {session.signeur_id}.")
                     continue
                 print(f"\n{len(consignes)} exemples à faire. Regarde la fenêtre"
                       + (" : tout est automatique." if args.auto else " : Espace pour lancer chaque exemple."))

@@ -65,6 +65,7 @@ cd engine
 Mode manuel par défaut, touches dans la fenêtre : `Espace` lance l'exemple (le décompte ne démarre qu'après) puis garde le clip
 à la relecture, `x` supprime le clip qu'on vient de filmer et refait le même exemple, `v` rejoue le geste de référence (`--demo`,
 dépôt parlr cloné, démonstration locale seulement), `q` interrompt le mot. `--auto` enchaîne tout sans attendre.
+Menu du terminal : numéro ou mot = enregistrer (un mot nouveau est cherché dans la base parlr avec `--demo`), `h` = historique (revoir ou supprimer un exemple, points clés compris), `s` = changer de signeur, Entrée = quitter. Sans `--signeur`, l'outil demande qui enregistre.
 Pour effacer des essais ratés : `.venv/bin/python -m lsf_engine.enregistrement.nettoyage --signeur s01 [--mot bonjour] --points data/points`.
 
 - Au menu : taper un **nouveau mot** (ajouté à `config/vocabulaire.json`) ou le **numéro d'un mot déjà enregistré** pour continuer ;
