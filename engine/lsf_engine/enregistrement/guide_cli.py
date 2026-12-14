@@ -34,6 +34,7 @@ from .guide import Etat, Guide, Phase
 from .seance import jouer_mot
 from .session import SessionEnregistrement
 from .source_zmq import SourceZmq
+from ..journal import configurer_journal
 
 log = logging.getLogger("lsf_engine.enregistrement")
 FENETRE = "Enregistreur guide LSF"
@@ -156,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--points", type=Path, help="si donné, extrait les points clés des nouveaux clips ici")
     p.add_argument("--complexite", type=int, default=1, choices=(0, 1, 2))
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurer_journal("enregistreur")
     try:
         vocab = Vocabulaire.depuis_fichier(args.vocabulaire)
         session = SessionEnregistrement(args.racine, vocab, args.signeur, _demander_consentement(args.signeur))

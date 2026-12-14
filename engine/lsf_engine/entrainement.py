@@ -25,6 +25,7 @@ from .errors import ConfigurationError, MoteurError
 from .modele import ModeleGRU, sauvegarder_modele
 from .pretraitement import DIM_REDUITE
 from .vocabulaire import Vocabulaire
+from .journal import configurer_journal
 
 log = logging.getLogger(__name__)
 VERSION_MODELE = "0.3.0"
@@ -101,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sortie", type=Path, default=Path("models/lsf-0.3.0.pt"))
     p.add_argument("--epoques", type=int, default=Reglages.epoques)
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurer_journal("entrainement")
     try:
         r = Reglages(epoques=args.epoques)
         vocab = Vocabulaire.depuis_fichier(args.vocabulaire)

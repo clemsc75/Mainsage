@@ -18,6 +18,7 @@ from ..errors import MoteurError
 from ..vocabulaire import Vocabulaire
 from .capture import EcrivainOpenCV, SourceOpenCV, enregistrer_exemple
 from .session import SessionEnregistrement
+from ..journal import configurer_journal
 
 log = logging.getLogger("lsf_engine.enregistrement")
 
@@ -105,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--racine", default="data/enregistrements", type=Path)
     p.add_argument("--vocabulaire", default="config/vocabulaire.json", type=Path)
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurer_journal("enregistreur")
     try:
         session = SessionEnregistrement(
             args.racine,
