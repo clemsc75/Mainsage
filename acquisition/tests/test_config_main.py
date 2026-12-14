@@ -121,6 +121,16 @@ def test_impulsions_de_recherche_reglables():
     assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_SEARCH_PULSES": "0"}).search_pulses == 0
 
 
+def test_periode_de_grace_au_demarrage_reglable():
+    assert Settings.from_env({"ACQ_SOURCE": "x"}).startup_grace == 3.0
+    assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_STARTUP_GRACE": "0"}).startup_grace == 0.0
+
+
+def test_periode_de_grace_negative_refusee():
+    with pytest.raises(ConfigError, match="ACQ_STARTUP_GRACE"):
+        Settings.from_env({"ACQ_SOURCE": "x", "ACQ_STARTUP_GRACE": "-1"})
+
+
 def test_verrouillage_de_la_cible_desactive_par_defaut():
     assert not Settings.from_env({"ACQ_SOURCE": "x"}).lock_target
     assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_LOCK_TARGET": "1"}).lock_target
