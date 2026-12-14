@@ -93,3 +93,18 @@ class SessionEnregistrement:
         self.racine.mkdir(parents=True, exist_ok=True)
         with (self.racine / "meta.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(ligne, ensure_ascii=False) + "\n")
+
+    def supprimer(self, chemin: Path) -> None:
+        """Efface un exemple raté : le fichier vidéo et sa ligne de métadonnées."""
+        relatif = chemin.relative_to(self.racine).as_posix()
+        chemin.unlink(missing_ok=True)
+        self._retirer_meta(lambda m: m["fichier"] == relatif)
+
+    def _retirer_meta(self, doit_partir) -> int:
+        """Réécrit meta.jsonl sans les lignes pour lesquelles `doit_partir(ligne)` est vrai ; renvoie leur nombre."""
+        lignes = self._lignes_meta()
+        gardees = [m for m in lignes if not doit_partir(m)]
+        if len(gardees) != len(lignes):
+            texte = "".join(json.dumps(m, ensure_ascii=False) + "\n" for m in gardees)
+            (self.racine / "meta.jsonl").write_text(texte, encoding="utf-8")
+        return len(lignes) - len(gardees)

@@ -3,8 +3,14 @@
     python -m lsf_engine.enregistrement.guide_cli --signeur s01 --source zmq://tcp://127.0.0.1:5555
 
 Sources : `zmq://<adresse>` (images suivies et recadrées par le module acquisition, qui s'y connecte),
-indice de webcam, fichier ou URL RTSP. Le clavier ne sert qu'à choisir le mot ; pendant l'exercice
-chaque capture dure 3 s et s'arrête seule. `q` dans la fenêtre pendant une préparation interrompt le mot.
+indice de webcam, fichier ou URL RTSP. Chaque capture dure 3 s et s'arrête seule.
+
+Mode manuel (par défaut), touches dans la fenêtre :
+  Espace   lance l'exemple (le décompte ne démarre qu'ensuite), puis garde le clip après la relecture
+  x        supprime le clip qu'on vient de filmer et refait le même exemple
+  v        rejoue le geste de référence (avec --demo)
+  q        interrompt le mot (jamais pendant une capture)
+`--auto` garde l'ancien déroulé entièrement automatique.
 Couche fine (terminal, fenêtre OpenCV) : la logique testée est dans `guide`, `seance` et `session`.
 """
 from __future__ import annotations
@@ -12,6 +18,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 import unicodedata
 from pathlib import Path
 
@@ -20,6 +27,7 @@ from ..vocabulaire import Vocabulaire
 from .capture import SourceOpenCV
 from .cli import _demander_consentement
 from .consignes import plan_consignes
+from .reference import BoucleDemo, charger_demo, composer, trouver_demos
 from .guide import Etat, Guide, Phase
 from .seance import jouer_mot
 from .session import SessionEnregistrement
@@ -41,7 +49,17 @@ def _ascii(texte: str) -> str:
     return unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode()
 
 
-def _afficheur(signe: str):
+def _charger_demo(racine: Path | None, signe: str) -> BoucleDemo | None:
+    if racine is None:
+        return None
+    demos = trouver_demos(racine, signe)
+    if not demos:
+        print(f"Pas de vidéo de référence pour « {signe} » : seule la consigne est affichée.")
+        return None
+    return charger_demo(demos[0])
+
+
+def _afficheur(signe: str, demo: BoucleDemo | None = None, manuel: bool = False):
     import cv2
 
     def afficher(etat: Etat, image):
@@ -54,6 +72,10 @@ def _afficheur(signe: str):
             couleur, titre = (0, 0, 255), "REC  %.1f s" % max(etat.restant, 0)
         elif etat.phase is Phase.PAUSE:
             couleur, titre = (0, 200, 0), "Bien. Baisse les mains."
+        elif etat.phase is Phase.ATTENTE:
+            couleur, titre = (255, 200, 0), "Espace = lancer  v = revoir  q = quitter"
+        elif etat.phase is Phase.RELECTURE:
+            couleur, titre = (0, 200, 0), "Espace = garder  x = supprimer"
         else:
             couleur, titre = (0, 200, 255), "Prepare-toi : %d" % int(etat.restant + 0.999)
         cv2.rectangle(vue, (0, 0), (w, int(95 * echelle)), (0, 0, 0), -1)
@@ -64,10 +86,21 @@ def _afficheur(signe: str):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6 * echelle, (255, 255, 255), 1)
         if etat.phase is Phase.CAPTURE:
             cv2.circle(vue, (w - 25, 25), 12, (0, 0, 255), -1)
+        maintenant = time.monotonic()
+        if demo and etat.phase in (Phase.ATTENTE, Phase.PREPARATION):
+            vue = composer(vue, demo.image(maintenant))
         cv2.imshow(FENETRE, vue)
         touche = cv2.waitKey(1) & 0xFF
-        # Pas de « q » pendant une capture : un geste vers le clavier ne doit jamais être filmé.
-        return "q" if touche == ord("q") and etat.phase is not Phase.CAPTURE else None
+        # Aucune touche prise en compte pendant une capture : un geste vers le clavier ne doit jamais être filmé.
+        if etat.phase is Phase.CAPTURE:
+            return None
+        if touche == ord("v") and demo:
+            demo.redemarrer(maintenant)
+        if touche == ord("q"):
+            return "q"
+        if manuel and touche in (ord(" "), ord("x")):
+            return chr(touche)
+        return None
 
     return afficher
 
@@ -101,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cible", type=int, default=24, help="exemples visés par mot et par signeur (défaut 24)")
     p.add_argument("--preparation", type=float, default=3.0)
     p.add_argument("--duree", type=float, default=3.0)
+    p.add_argument("--auto", action="store_true", help="enchaîne les exemples sans attendre le signeur")
+    p.add_argument("--demo", type=Path, help="dépôt parlr/lsf-data cloné : rejoue le geste de référence avant chaque exemple")
     p.add_argument("--points", type=Path, help="si donné, extrait les points clés des nouveaux clips ici")
     p.add_argument("--complexite", type=int, default=1, choices=(0, 1, 2))
     args = p.parse_args(argv)
@@ -118,9 +153,11 @@ def main(argv: list[str] | None = None) -> int:
                 if not consignes:
                     print(f"« {mot} » a déjà {deja} exemples pour {args.signeur}.")
                     continue
-                print(f"\n{len(consignes)} exemples à faire. Regarde la fenêtre : tout est automatique.")
-                guide = Guide(mot, consignes, args.preparation, args.duree)
-                jouer_mot(session, guide, source, afficher=_afficheur(mot))
+                print(f"\n{len(consignes)} exemples à faire. Regarde la fenêtre"
+                      + (" : tout est automatique." if args.auto else " : Espace pour lancer chaque exemple."))
+                guide = Guide(mot, consignes, args.preparation, args.duree, manuel=not args.auto)
+                demo = _charger_demo(args.demo, mot)
+                jouer_mot(session, guide, source, afficher=_afficheur(mot, demo, manuel=not args.auto))
                 if args.points:
                     _extraire(args)
         finally:

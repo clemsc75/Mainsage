@@ -59,8 +59,13 @@ ACQ_ZMQ_ENDPOINT=tcp://127.0.0.1:5555 ACQ_DIFF_THRESHOLD=0 acquisition/.venv/bin
 
 # Terminal 2 : l'enregistreur (PULL ZeroMQ, bind sur 5555)
 cd engine
-.venv/bin/python -m lsf_engine.enregistrement.guide_cli --signeur s01 --source zmq://tcp://127.0.0.1:5555 --points data/points
+.venv/bin/python -m lsf_engine.enregistrement.guide_cli --signeur s01 --source zmq://tcp://127.0.0.1:5555 --points data/points --preparation 5 --demo ../../mainsage-data/lsf-demo
 ```
+
+Mode manuel par défaut, touches dans la fenêtre : `Espace` lance l'exemple (le décompte ne démarre qu'après) puis garde le clip
+à la relecture, `x` supprime le clip qu'on vient de filmer et refait le même exemple, `v` rejoue le geste de référence (`--demo`,
+dépôt parlr cloné, démonstration locale seulement), `q` interrompt le mot. `--auto` enchaîne tout sans attendre.
+Pour effacer des essais ratés : `.venv/bin/python -m lsf_engine.enregistrement.nettoyage --signeur s01 [--mot bonjour] --points data/points`.
 
 - Au menu : taper un **nouveau mot** (ajouté à `config/vocabulaire.json`) ou le **numéro d'un mot déjà enregistré** pour continuer ;
   l'outil reprend la série là où elle s'était arrêtée (`--cible`, 24 exemples par mot et par signeur par défaut, ~2 min 30).

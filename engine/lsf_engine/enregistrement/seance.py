@@ -16,6 +16,7 @@ from .session import SessionEnregistrement
 log = logging.getLogger("lsf_engine.enregistrement")
 
 # `afficher` reçoit l'état et l'image courante ; il renvoie "q" pour interrompre (jamais pendant une capture).
+# En mode manuel il renvoie aussi " " (lancer / garder) et "x" (supprimer le clip qu'on vient de filmer).
 Afficheur = Callable[[Etat, np.ndarray | None], str | None]
 
 
@@ -27,9 +28,12 @@ def jouer_mot(
     afficher: Afficheur = lambda etat, image: None,
     ecrire: Callable[[Path, list[np.ndarray], float], None] = ecrire_clip,
     apres_clip: Callable[[Path], None] | None = None,
+    apres_suppression: Callable[[Path], None] | None = None,
 ) -> int:
     """Déroule le guide jusqu'au bout ; renvoie le nombre de clips enregistrés."""
     enregistres = 0
+    dernier: tuple[Path, list[np.ndarray], float] | None = None  # chemin, images, cadence du clip à relire
+    debut_relecture: float | None = None
     while True:
         etat = guide.avancer(horloge())
         if etat.phase is Phase.TERMINE:
@@ -45,10 +49,27 @@ def jouer_mot(
             session.enregistrer_meta(guide.signe, chemin, nb_images=len(images), fps=fps,
                                      consigne=consigne.code)
             enregistres += 1
+            dernier, debut_relecture = (chemin, images, fps), None
             log.info("Enregistré %s (%d images, %.1f i/s, %s)", chemin, len(images), fps, consigne.code)
             if apres_clip:
                 apres_clip(chemin)
             continue
         image = source.lire()
-        if afficher(etat, image) == "q":
+        if etat.phase is Phase.RELECTURE and dernier:
+            _, clip, cadence = dernier
+            maintenant = horloge()
+            debut_relecture = maintenant if debut_relecture is None else debut_relecture
+            image = clip[int((maintenant - debut_relecture) * cadence) % len(clip)]
+        touche = afficher(etat, image)
+        if touche == "q":
             return enregistres
+        if etat.phase is Phase.ATTENTE and touche == " ":
+            guide.lancer(horloge())
+        elif etat.phase is Phase.RELECTURE and dernier and touche == " ":
+            guide.garder()
+        elif etat.phase is Phase.RELECTURE and dernier and touche == "x":
+            session.supprimer(dernier[0])
+            enregistres -= 1
+            if apres_suppression:
+                apres_suppression(dernier[0])
+            guide.refaire()
