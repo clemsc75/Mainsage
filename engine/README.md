@@ -117,3 +117,14 @@ il renvoie « signe non reconnu » avec les candidats. Le flux de débogage est 
 - Un geste = au moins un poignet levé au-dessus du bas du buste ; il se termine quand les deux mains reviennent au repos.
 - Le vocabulaire est provisoire. Les signes sans exemple n'ont aucune chance d'être reconnus.
 - Le modèle de la v0.3.0 est un premier jalon : sa précision se mesure avec les enregistrements de test, pas sur le jeu public.
+
+## 5. Relier l'acquisition et le backend
+
+```bash
+.venv/bin/python -m lsf_engine.moteur --modele models/lsf-0.3.0.pt \
+    --zmq tcp://127.0.0.1:5555 --backend http://127.0.0.1:8000/api/recognitions
+```
+
+- `--zmq` : le moteur reçoit les images de l'acquisition (PULL, bind) avec leur numéro et leur horodatage.
+- `--backend` : chaque message JSON est aussi posté au backend ; un échec d'envoi est journalisé sans arrêter le moteur.
+- Le message porte `frame_timestamp` (ISO UTC) : l'horodatage de l'image où le geste se termine, pour la synchronisation avec la vidéo (WEB-02). Absent quand la source n'horodate pas (fichier vidéo).
