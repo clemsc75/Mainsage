@@ -27,6 +27,7 @@ class Proposition(BaseModel):
 class MessageMoteur(BaseModel):
     session_id: str
     timestamp: str
+    frame_timestamp: str | None = None  # horodatage de l'image où le signe se termine (synchro vidéo)
     start_frame: int = Field(ge=0)
     end_frame: int = Field(ge=0)
     top: Proposition
@@ -63,13 +64,19 @@ class Reconnaisseur:
         return Resultat(top, alternatives)
 
 
+def _iso(t: datetime) -> str:
+    return t.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def construire_message(
-    resultat: Resultat, session_id: str, premiere_image: int, derniere_image: int, version: str
+    resultat: Resultat, session_id: str, premiere_image: int, derniere_image: int, version: str,
+    horodatage_image: float | None = None,
 ) -> MessageMoteur:
-    maintenant = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    maintenant = _iso(datetime.now(timezone.utc))
     return MessageMoteur(
         session_id=session_id,
         timestamp=maintenant,
+        frame_timestamp=None if horodatage_image is None else _iso(datetime.fromtimestamp(horodatage_image, timezone.utc)),
         start_frame=premiere_image,
         end_frame=derniere_image,
         top=resultat.top,

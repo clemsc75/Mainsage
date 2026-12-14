@@ -34,6 +34,7 @@ def test_recoit_une_image_et_son_horodatage(paire):
     image = src.lire()
     assert image.shape == (64, 36, 3)
     assert src.dernier_horodatage == 1234.5
+    assert src.dernier_numero == 7
 
 
 def test_delai_depasse_est_une_erreur_explicite(paire):

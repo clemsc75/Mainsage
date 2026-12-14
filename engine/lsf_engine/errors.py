@@ -15,3 +15,7 @@ class ConsentementError(MoteurError):
 
 class EnregistrementError(MoteurError):
     """Échec de capture ou d'écriture d'un exemple."""
+
+
+class PublicationError(MoteurError):
+    """Message impossible à envoyer au backend."""

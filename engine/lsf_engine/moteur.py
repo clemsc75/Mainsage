@@ -15,9 +15,10 @@ from typing import Protocol
 import numpy as np
 
 from .debug.publieur import PublieurDebug, TrameDebug
-from .errors import MoteurError
+from .errors import MoteurError, PublicationError
 from .inference import MessageMoteur, Reconnaisseur, construire_message
 from .keypoints import aplatir
+from .publication import PublieurBackend
 from .segmentation import Segment, Segmenteur
 
 log = logging.getLogger(__name__)
@@ -42,6 +43,8 @@ class PointsMediaPipe:
     def fermer(self) -> None:
         self._ext.fermer()
 
+HISTORIQUE_HORODATAGES = 600  # images dont on garde l'horodatage (un geste dure bien moins)
+
 
 class Moteur:
     def __init__(
@@ -56,8 +59,12 @@ class Moteur:
         self.session_id, self.publieur = session_id, publieur
         self.segmenteur = segmenteur or Segmenteur()
         self._dernieres_probas: list[tuple[str, float]] | None = None
+        self._horodatages: dict[int, float] = {}
 
-    def traiter_image(self, numero: int, image_bgr: np.ndarray) -> MessageMoteur | None:
+    def traiter_image(self, numero: int, image_bgr: np.ndarray, horodatage: float | None = None) -> MessageMoteur | None:
+        if horodatage is not None:
+            self._horodatages[numero] = horodatage
+            self._horodatages.pop(numero - HISTORIQUE_HORODATAGES, None)
         points = self.source_points.points(image_bgr)
         segment = self.segmenteur.pousser(numero, points)
         message = self._reconnaitre(segment) if segment else None
@@ -76,8 +83,51 @@ class Moteur:
             (a.label, a.p) for a in resultat.alternatives
         ]
         return construire_message(
-            resultat, self.session_id, segment.premiere_image, segment.derniere_image, self.reco.version
+            resultat, self.session_id, segment.premiere_image, segment.derniere_image, self.reco.version,
+            horodatage_image=self._horodatages.get(segment.derniere_image),
         )
+
+
+class _Sortie:
+    """Affiche chaque message et, si demandé, l'envoie au backend ; un échec d'envoi est journalisé, pas fatal."""
+
+    def __init__(self, publieur: PublieurBackend | None) -> None:
+        self.publieur = publieur
+
+    def emettre(self, message: MessageMoteur) -> None:
+        texte = message.model_dump_json(exclude_none=True)
+        print(texte, flush=True)
+        if self.publieur:
+            try:
+                self.publieur.publier(texte)
+            except PublicationError as e:
+                log.error("%s", e)
+
+
+def _flux_video(origine: str, cv2):
+    cap = cv2.VideoCapture(int(origine) if origine.isdigit() else origine)
+    if not cap.isOpened():
+        raise MoteurError(f"Source vidéo illisible : {origine}")
+    try:
+        n = 0
+        while (lu := cap.read())[0]:
+            yield n, lu[1], None
+            n += 1
+    finally:
+        cap.release()
+
+
+def _flux_zmq(endpoint: str):
+    """Images de l'acquisition : numéro et horodatage viennent de son en-tête."""
+    from .enregistrement.source_zmq import SourceZmq
+
+    source = SourceZmq(endpoint, delai_ms=60_000)
+    try:
+        while True:
+            image = source.lire()
+            yield source.dernier_numero, image, source.dernier_horodatage
+    finally:
+        source.fermer()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -88,8 +138,10 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--modele", type=Path, required=True)
     p.add_argument("--video", default="0", help="fichier vidéo ou indice de webcam")
+    p.add_argument("--zmq", default=None, help="reçoit les images de l'acquisition (PULL, bind), ex. tcp://127.0.0.1:5555 ; remplace --video")
     p.add_argument("--seuil", type=float, default=0.5, help="confiance minimale (MOT-04)")
     p.add_argument("--debug", default=None, help="adresse ZeroMQ PUB du flux de débogage (ex. tcp://127.0.0.1:5556)")
+    p.add_argument("--backend", default=None, help="URL du backend (POST), ex. http://127.0.0.1:8000/api/recognitions")
     p.add_argument("--session", default="rejeu")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -99,22 +151,16 @@ def main(argv: list[str] | None = None) -> int:
         reco = Reconnaisseur(modele, vocab, longueur, version, args.seuil)
         points = PointsMediaPipe()
         moteur = Moteur(points, reco, args.session, publieur)
-        cap = cv2.VideoCapture(int(args.video) if args.video.isdigit() else args.video)
-        if not cap.isOpened():
-            raise MoteurError(f"Source vidéo illisible : {args.video}")
-        n = 0
+        sortie = _Sortie(PublieurBackend(args.backend) if args.backend else None)
+        flux = _flux_zmq(args.zmq) if args.zmq else _flux_video(args.video, cv2)
         try:
-            while True:
-                ok, image = cap.read()
-                if not ok:
-                    break
-                if (m := moteur.traiter_image(n, image)) is not None:
-                    print(m.model_dump_json(), flush=True)
-                n += 1
+            for n, image, horodatage in flux:
+                if (m := moteur.traiter_image(n, image, horodatage)) is not None:
+                    sortie.emettre(m)
             if (m := moteur.terminer()) is not None:
-                print(m.model_dump_json(), flush=True)
+                sortie.emettre(m)
         finally:
-            cap.release()
+            flux.close()
             points.fermer()
     except MoteurError as e:
         log.error("%s", e)

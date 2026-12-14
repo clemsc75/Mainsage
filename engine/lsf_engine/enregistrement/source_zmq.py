@@ -33,6 +33,7 @@ class SourceZmq:
             self._socket.bind(endpoint)
             self.adresse = endpoint
         self.dernier_horodatage: float | None = None
+        self.dernier_numero: int | None = None
 
     def lire(self) -> np.ndarray:
         import cv2
@@ -46,7 +47,9 @@ class SourceZmq:
         except ValueError as e:
             raise EnregistrementError("Message de l'acquisition mal formé.") from e
         try:
-            self.dernier_horodatage = float(json.loads(entete)["timestamp"])
+            donnees = json.loads(entete)
+            self.dernier_horodatage = float(donnees["timestamp"])
+            self.dernier_numero = int(donnees["frame"])
         except (ValueError, KeyError, TypeError) as e:
             raise EnregistrementError(f"En-tête de l'acquisition invalide : {e}") from e
         image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)

@@ -60,7 +60,7 @@ def test_vocabulaire_trop_petit_refuse():
 def test_message_json_au_format_du_cahier_des_charges():
     r = reco([5.0, 3.0, 2.0, 1.0, 0.0]).predire(sequence())
     m = construire_message(r, session_id="2026-12-11-a", premiere_image=1840, derniere_image=1872, version="0.3.0")
-    d = json.loads(m.model_dump_json())
+    d = json.loads(m.model_dump_json(exclude_none=True))
     assert set(d) == {"session_id", "timestamp", "start_frame", "end_frame", "top", "alternatives", "model_version"}
     assert d["start_frame"] == 1840 and d["end_frame"] == 1872
     assert d["top"]["label"] == "bonjour" and len(d["alternatives"]) == 3
@@ -72,3 +72,9 @@ def test_modele_reel_donne_une_distribution():
     m = ModeleGRU(DIM_REDUITE, len(VOCAB), hidden=8)
     r = Reconnaisseur(m, VOCAB, 16, "0.3.0", seuil=0.0).predire(sequence())
     assert r.top.label in VOCAB.signes
+
+
+def test_message_avec_horodatage_de_l_image():
+    r = reco([5.0, 3.0, 2.0, 1.0, 0.0]).predire(sequence())
+    m = construire_message(r, "s", 1, 2, "0.3.0", horodatage_image=1_000.5)
+    assert json.loads(m.model_dump_json(exclude_none=True))["frame_timestamp"] == "1970-01-01T00:16:40.500Z"
