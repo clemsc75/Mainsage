@@ -27,6 +27,24 @@ class Vocabulaire:
             raise ConfigurationError(f"Vocabulaire illisible ({chemin}) : {e}") from e
         return cls(signes)
 
+    def avec(self, signe: str) -> "Vocabulaire":
+        """Nouveau vocabulaire avec un mot de plus (en minuscules, sans espaces autour)."""
+        mot = signe.strip().lower()
+        if not mot:
+            raise ConfigurationError("Le mot à ajouter est vide.")
+        if mot in self.signes:
+            raise ConfigurationError(f"Le mot {mot!r} est déjà dans le vocabulaire.")
+        return Vocabulaire((*self.signes, mot))
+
+    def ecrire(self, chemin: Path | str) -> None:
+        chemin = Path(chemin)
+        try:
+            donnees = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
+            donnees["signes"] = list(self.signes)
+            chemin.write_text(json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError) as e:
+            raise ConfigurationError(f"Vocabulaire non écrit ({chemin}) : {e}") from e
+
     def __len__(self) -> int:
         return len(self.signes)
 

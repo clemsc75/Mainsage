@@ -58,7 +58,27 @@ class SessionEnregistrement:
                 numeros.append(int(Path(m["fichier"]).stem.split("_")[1]))
         return numeros
 
-    def enregistrer_meta(self, signe: str, chemin: Path, nb_images: int, fps: float) -> None:
+    def _lignes_meta(self) -> list[dict]:
+        fichier = self.racine / "meta.jsonl"
+        if not fichier.exists():
+            return []
+        return [json.loads(l) for l in fichier.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    def compteurs(self) -> dict[str, int]:
+        """Nombre d'exemples par signe, tous signeurs confondus (pour reprendre un mot)."""
+        n: dict[str, int] = {}
+        for m in self._lignes_meta():
+            n[m["signe"]] = n.get(m["signe"], 0) + 1
+        return n
+
+    def nombre_exemples(self, signe: str) -> int:
+        return self.compteurs().get(signe, 0)
+
+    def nombre_exemples_signeur(self, signe: str) -> int:
+        return sum(1 for m in self._lignes_meta() if m["signe"] == signe and m["signeur"] == self.signeur_id)
+
+    def enregistrer_meta(self, signe: str, chemin: Path, nb_images: int, fps: float,
+                         consigne: str | None = None) -> None:
         ligne = {
             "signe": signe,
             "signeur": self.signeur_id,
@@ -68,6 +88,8 @@ class SessionEnregistrement:
             "fps": fps,
             "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
+        if consigne:
+            ligne["consigne"] = consigne
         self.racine.mkdir(parents=True, exist_ok=True)
         with (self.racine / "meta.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(ligne, ensure_ascii=False) + "\n")
