@@ -20,3 +20,8 @@ audits/
 # Vidéos d'essai (données personnelles : jamais dans le dépôt)
 *.avi
 *.mp4
+
+# Logs locaux
+mainsage-logs/
+*.jsonl
+*.jsonl.[0-9]
