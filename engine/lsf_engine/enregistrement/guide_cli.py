@@ -112,6 +112,16 @@ def _afficheur(signe: str, demo: BoucleDemo | None = None, manuel: bool = False)
     return afficher
 
 
+def _fermer_fenetre() -> None:
+    """Ferme la fenêtre entre deux mots : sans boucle d'événements (extraction, menu), le bureau la croit
+    figée (« ne répond pas ») et propose de la forcer à quitter, ce qui tue tout l'enregistreur."""
+    import cv2
+
+    cv2.destroyAllWindows()
+    for _ in range(5):  # laisse le système traiter la fermeture
+        cv2.waitKey(1)
+
+
 def _menu(session: SessionEnregistrement, vocab: Vocabulaire, cible: int) -> str:
     compteurs = session.compteurs()
     print("\nMots (nombre d'exemples / cible %d) :" % cible)
@@ -164,7 +174,10 @@ def main(argv: list[str] | None = None) -> int:
                       + (" : tout est automatique." if args.auto else " : Espace pour lancer chaque exemple."))
                 guide = Guide(mot, consignes, args.preparation, args.duree, manuel=not args.auto)
                 demo = _charger_demo(args.demo, mot)
-                jouer_mot(session, guide, source, afficher=_afficheur(mot, demo, manuel=not args.auto))
+                try:
+                    jouer_mot(session, guide, source, afficher=_afficheur(mot, demo, manuel=not args.auto))
+                finally:
+                    _fermer_fenetre()
                 if args.points:
                     _extraire(args)
         finally:
