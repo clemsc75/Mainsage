@@ -8,7 +8,7 @@ import threading
 
 from .config import Settings
 from .detector import HogPersonDetector, PoseDetector
-from .errors import AcquisitionError
+from .errors import AcquisitionError, PtzError
 from .pipeline import Pipeline
 from .ptz import FakePtzController
 from .selection import FrameSelector
@@ -31,8 +31,12 @@ def _ptz(reglages: Settings, source):
     if not source.supports_ptz or not reglages.onvif_host:
         return FakePtzController(), False
     from .onvif_ptz import connecter
-    return connecter(reglages.onvif_host, reglages.onvif_port,
-                     reglages.onvif_user or "", reglages.onvif_password or ""), True
+    try:
+        return connecter(reglages.onvif_host, reglages.onvif_port,
+                         reglages.onvif_user or "", reglages.onvif_password or ""), True
+    except PtzError as exc:
+        log.warning("ONVIF indisponible, l'acquisition continue sans pan/tilt : %s", exc)
+        return FakePtzController(), False
 
 
 def main(argv=None, env=None) -> int:

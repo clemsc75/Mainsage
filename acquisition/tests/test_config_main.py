@@ -134,3 +134,33 @@ def test_periode_de_grace_negative_refusee():
 def test_verrouillage_de_la_cible_desactive_par_defaut():
     assert not Settings.from_env({"ACQ_SOURCE": "x"}).lock_target
     assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_LOCK_TARGET": "1"}).lock_target
+
+
+def test_main_continue_sans_pan_tilt_quand_onvif_est_injoignable(tmp_path, monkeypatch, caplog):
+    import logging
+    from acquisition import onvif_ptz
+    from acquisition.errors import PtzError
+
+    def refuse(*_a, **_k):
+        raise PtzError("caméra injoignable sur 127.0.0.1:8899")
+
+    monkeypatch.setattr(onvif_ptz, "connecter", refuse)
+    video = tmp_path / "v.avi"
+    ecrivain = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 10, (64, 48))
+    for i in range(5):
+        ecrivain.write(np.full((48, 64, 3), i * 25, np.uint8))
+    ecrivain.release()
+    ctx = zmq.Context.instance()
+    pull = ctx.socket(zmq.PULL)
+    port = pull.bind_to_random_port("tcp://127.0.0.1")
+    env = {"ACQ_SOURCE": str(video), "ACQ_ZMQ_ENDPOINT": f"tcp://127.0.0.1:{port}",
+           "ACQ_DIFF_THRESHOLD": "0", "ACQ_ONVIF_HOST": "127.0.0.1"}
+    # un fichier vidéo n'utilise pas ONVIF : on force la voie caméra en déclarant que la source gère le pan/tilt
+    from acquisition import sources
+    monkeypatch.setattr(sources.FileSource, "supports_ptz", True, raising=False)
+    try:
+        with caplog.at_level(logging.WARNING):
+            assert main([], env) == 0
+    finally:
+        pull.close(linger=0)
+    assert any("pan/tilt" in r.getMessage() and r.levelno == logging.WARNING for r in caplog.records)
