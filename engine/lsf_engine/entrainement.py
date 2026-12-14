@@ -1,0 +1,126 @@
+"""Entraînement et évaluation (top 1 / top 3) du modèle GRU.
+
+    python -m lsf_engine.entrainement --points data/points --signeurs-test s02 \
+        --sortie models/lsf-0.3.0.pt
+
+Utilise CUDA si disponible (PC fixe RTX 4070), sinon le processeur.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import random
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch import nn
+
+from .augmentation import augmenter
+from .dataset import Exemple, charger_exemples, separer
+from .errors import ConfigurationError, MoteurError
+from .modele import ModeleGRU, sauvegarder_modele
+from .pretraitement import DIM_REDUITE
+from .vocabulaire import Vocabulaire
+
+log = logging.getLogger(__name__)
+VERSION_MODELE = "0.3.0"
+
+
+@dataclass(frozen=True)
+class Reglages:
+    epoques: int = 80
+    taille_lot: int = 32
+    multiplicateur_augmentation: int = 30  # copies augmentées de chaque exemple par époque
+    lr: float = 2e-3
+    hidden: int = 128
+    longueur: int = 32
+    graine: int = 0
+
+
+def precision_topk(logits: torch.Tensor, cibles: torch.Tensor, k: int) -> float:
+    k = min(k, logits.shape[1])
+    top = logits.topk(k, dim=1).indices
+    return (top == cibles[:, None]).any(dim=1).float().mean().item()
+
+
+def _device() -> torch.device:
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def entrainer(train: list[Exemple], vocabulaire: Vocabulaire, r: Reglages) -> ModeleGRU:
+    if not train:
+        raise ConfigurationError("Aucun exemple d'entraînement.")
+    random.seed(r.graine), np.random.seed(r.graine), torch.manual_seed(r.graine)
+    rng = np.random.default_rng(r.graine)
+    dev = _device()
+    log.info("Entraînement sur %s, %d exemples", dev, len(train))
+    modele = ModeleGRU(DIM_REDUITE, len(vocabulaire), hidden=r.hidden).to(dev)
+    opt = torch.optim.AdamW(modele.parameters(), lr=r.lr, weight_decay=1e-2)
+    perte = nn.CrossEntropyLoss(label_smoothing=0.05)
+    classes = np.array([e.classe for e in train])
+    for epoque in range(r.epoques):
+        modele.train()
+        ordre = rng.permutation(len(train) * r.multiplicateur_augmentation) % len(train)
+        total = 0.0
+        for debut in range(0, len(ordre), r.taille_lot):
+            idx = ordre[debut : debut + r.taille_lot]
+            x = np.stack([augmenter(train[i].x, rng) for i in idx])
+            xb = torch.from_numpy(x).to(dev)
+            yb = torch.from_numpy(classes[idx]).long().to(dev)
+            opt.zero_grad()
+            l = perte(modele(xb), yb)
+            l.backward()
+            nn.utils.clip_grad_norm_(modele.parameters(), 1.0)
+            opt.step()
+            total += l.item() * len(idx)
+        if epoque % 10 == 0 or epoque == r.epoques - 1:
+            log.info("époque %d/%d perte %.4f", epoque + 1, r.epoques, total / len(ordre))
+    return modele.cpu()
+
+
+@torch.no_grad()
+def evaluer(modele: ModeleGRU, test: list[Exemple]) -> dict[str, float]:
+    if not test:
+        raise ConfigurationError("Aucun exemple de test : enregistre des signeurs à part (--signeurs-test).")
+    modele.eval()
+    x = torch.from_numpy(np.stack([e.x for e in test]))
+    y = torch.tensor([e.classe for e in test])
+    logits = modele(x)
+    return {"top1": precision_topk(logits, y, 1), "top3": precision_topk(logits, y, 3), "n": len(test)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p.add_argument("--points", type=Path, default=Path("data/points"))
+    p.add_argument("--vocabulaire", type=Path, default=Path("config/vocabulaire.json"))
+    p.add_argument("--signeurs-test", nargs="*", default=[], help="codes des signeurs réservés au test")
+    p.add_argument("--sortie", type=Path, default=Path("models/lsf-0.3.0.pt"))
+    p.add_argument("--epoques", type=int, default=Reglages.epoques)
+    args = p.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    try:
+        r = Reglages(epoques=args.epoques)
+        vocab = Vocabulaire.depuis_fichier(args.vocabulaire)
+        exemples = charger_exemples(args.points, vocab, r.longueur)
+        train, test = separer(exemples, set(args.signeurs_test))
+        modele = entrainer(train, vocab, r)
+        sauvegarder_modele(modele, vocab, r.longueur, args.sortie, VERSION_MODELE)
+        log.info("Modèle enregistré : %s", args.sortie)
+        if test:
+            mesures = evaluer(modele, test)
+            log.info("Test : top1 %.1f %%, top3 %.1f %% (%d exemples)", 100 * mesures["top1"], 100 * mesures["top3"], mesures["n"])
+            args.sortie.with_suffix(".mesures.json").write_text(json.dumps(mesures), encoding="utf-8")
+        else:
+            log.warning("Pas de jeu de test : précision non mesurée.")
+    except MoteurError as e:
+        log.error("%s", e)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

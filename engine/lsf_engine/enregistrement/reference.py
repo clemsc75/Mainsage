@@ -1,0 +1,76 @@
+"""Geste de référence rejoué en boucle pendant l'attente, pour se souvenir de quoi faire.
+
+Les vidéos viennent du jeu public de démonstration (parlr/lsf-data), lu en local seulement.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+
+class BoucleDemo:
+    def __init__(self, images: list[np.ndarray], fps: float) -> None:
+        if not images or fps <= 0:
+            raise ValueError("Une démonstration demande au moins une image et une cadence positive.")
+        self._images, self._fps = images, fps
+        self._debut = 0.0
+
+    def redemarrer(self, maintenant: float) -> None:
+        self._debut = maintenant
+
+    def image(self, maintenant: float) -> np.ndarray:
+        i = int((maintenant - self._debut) * self._fps) % len(self._images)
+        return self._images[i]
+
+
+def trouver_demos(racine: Path | str, signe: str) -> list[Path]:
+    """Vidéos de référence existantes pour ce mot dans le dépôt parlr cloné."""
+    racine = Path(racine)
+    index = racine / "vocabulaire.json"
+    if not index.exists():
+        return []
+    entrees = json.loads(index.read_text(encoding="utf-8"))
+    chemins = (racine / "videos" / e["video"] for e in entrees if e["key"] == signe)
+    return [c for c in chemins if c.exists()]
+
+
+def reduire(image: np.ndarray, hauteur_max: int) -> np.ndarray:
+    """Ramène l'image à `hauteur_max` pixels de haut au plus (une image 9:16 plein format dépasse l'écran)."""
+    h, w = image.shape[:2]
+    if h <= hauteur_max:
+        return image
+    import cv2
+
+    return cv2.resize(image, (max(1, round(w * hauteur_max / h)), hauteur_max))
+
+
+def composer(direct: np.ndarray, demo: np.ndarray | None) -> np.ndarray:
+    """Place la démonstration à droite de l'image en direct, à la même hauteur."""
+    if demo is None:
+        return direct
+    import cv2
+
+    h = direct.shape[0]
+    largeur = max(1, round(demo.shape[1] * h / demo.shape[0]))
+    return np.hstack([direct, cv2.resize(demo, (largeur, h))])
+
+
+def charger_demo(chemin: Path, largeur_max: int = 480) -> BoucleDemo:
+    """Charge toutes les images de la vidéo (réduites) pour les rejouer sans relire le fichier."""
+    import cv2
+
+    cap = cv2.VideoCapture(str(chemin))
+    fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
+    images = []
+    while True:
+        ok, image = cap.read()
+        if not ok:
+            break
+        if image.shape[1] > largeur_max:
+            echelle = largeur_max / image.shape[1]
+            image = cv2.resize(image, (largeur_max, round(image.shape[0] * echelle)))
+        images.append(image)
+    cap.release()
+    return BoucleDemo(images, fps)
