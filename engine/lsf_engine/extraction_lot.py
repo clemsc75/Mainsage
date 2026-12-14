@@ -72,11 +72,10 @@ def extraire_lot(clips: list[Clip], sortie: Path | str, extracteur: Extracteur) 
     if manifeste.exists():
         deja = {json.loads(l)["fichier"] for l in manifeste.read_text(encoding="utf-8").splitlines()}
     ajoutes = 0
+    a_traiter = [c for c in clips if _nom_npz(c) not in deja]  # la progression ne compte que ce qui reste à faire
     with manifeste.open("a", encoding="utf-8") as f:
-        for clip in clips:
+        for clip in a_traiter:
             nom = _nom_npz(clip)
-            if nom in deja:
-                continue
             try:
                 points = extraire_video(clip.chemin, extracteur)
             except MoteurError as e:
@@ -92,7 +91,7 @@ def extraire_lot(clips: list[Clip], sortie: Path | str, extracteur: Extracteur) 
             )
             f.flush()
             ajoutes += 1
-            log.info("%d/%d %s", ajoutes, len(clips), clip.signe)
+            log.info("%d/%d %s", ajoutes, len(a_traiter), clip.signe)
     return ajoutes
 
 
