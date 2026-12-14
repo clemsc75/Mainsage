@@ -37,14 +37,21 @@ def trouver_demos(racine: Path | str, signe: str) -> list[Path]:
     return [c for c in chemins if c.exists()]
 
 
-def reduire(image: np.ndarray, hauteur_max: int) -> np.ndarray:
-    """Ramène l'image à `hauteur_max` pixels de haut au plus (une image 9:16 plein format dépasse l'écran)."""
-    h, w = image.shape[:2]
-    if h <= hauteur_max:
-        return image
+def ajuster(image: np.ndarray, largeur: int, hauteur: int) -> np.ndarray:
+    """Image de taille exactement `largeur` x `hauteur` : proportions gardées, bandes noires autour.
+
+    Le recadrage de l'acquisition change de taille d'une image à l'autre ; sans cadre fixe, la fenêtre saute.
+    """
     import cv2
 
-    return cv2.resize(image, (max(1, round(w * hauteur_max / h)), hauteur_max))
+    h, w = image.shape[:2]
+    echelle = min(largeur / w, hauteur / h)
+    nw, nh = max(1, round(w * echelle)), max(1, round(h * echelle))
+    redim = cv2.resize(image, (nw, nh))
+    cadre = np.zeros((hauteur, largeur, 3), np.uint8)
+    x, y = (largeur - nw) // 2, (hauteur - nh) // 2
+    cadre[y:y + nh, x:x + nw] = redim
+    return cadre
 
 
 def _normaliser(texte: str) -> str:
@@ -60,6 +67,10 @@ def rechercher_signes(racine: Path | str, texte: str, limite: int = 15) -> list[
     debut = [c for c in cles if _normaliser(c).startswith(cherche)]
     milieu = [c for c in cles if cherche in _normaliser(c) and c not in debut]
     return (debut + milieu)[:limite]
+
+
+def panneau_vide(largeur: int, hauteur: int) -> np.ndarray:
+    return np.zeros((hauteur, largeur, 3), np.uint8)
 
 
 def composer(direct: np.ndarray, demo: np.ndarray | None) -> np.ndarray:

@@ -29,7 +29,7 @@ from ..vocabulaire import Vocabulaire
 from .capture import SourceOpenCV
 from .cli import _demander_consentement
 from .consignes import plan_consignes
-from .reference import BoucleDemo, charger_demo, composer, reduire, trouver_demos
+from .reference import BoucleDemo, ajuster, charger_demo, composer, panneau_vide, trouver_demos
 from .guide import Etat, Guide, Phase
 from .historique import parcourir, prochain_code_signeur, signeurs_existants
 from .seance import jouer_mot
@@ -40,7 +40,8 @@ from ..journal import configurer_journal
 
 log = logging.getLogger("lsf_engine.enregistrement")
 FENETRE = "Enregistreur guide LSF"
-HAUTEUR_MAX = 720  # pixels : au-delà, une image recadrée 9:16 déborde de l'écran
+# Cadre fixe 9:16 : le recadrage de l'acquisition change de taille d'une image à l'autre et ferait sauter la fenêtre.
+LARGEUR, HAUTEUR = 450, 800
 
 
 def ouvrir_source(origine: str):
@@ -75,7 +76,7 @@ def _afficheur(signe: str, demo: BoucleDemo | None = None, manuel: bool = False)
             image = np.zeros((270, 480, 3), np.uint8)
             cv2.putText(image, "En attente des images de l'acquisition...", (10, 140),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
-        vue = reduire(image, HAUTEUR_MAX).copy()
+        vue = ajuster(image, LARGEUR, HAUTEUR)
         h, w = vue.shape[:2]
         echelle = max(w / 640, 0.5)
         if etat.phase is Phase.CAPTURE:
@@ -83,22 +84,25 @@ def _afficheur(signe: str, demo: BoucleDemo | None = None, manuel: bool = False)
         elif etat.phase is Phase.PAUSE:
             couleur, titre = (0, 200, 0), "Bien. Baisse les mains."
         elif etat.phase is Phase.ATTENTE:
-            couleur, titre = (255, 200, 0), "Espace = lancer  v = revoir  q = quitter"
+            couleur, titre = (255, 200, 0), "Espace : lancer"
         elif etat.phase is Phase.RELECTURE:
-            couleur, titre = (0, 200, 0), "Espace = garder  x = supprimer"
+            couleur, titre = (0, 200, 0), "Espace : garder  x : supprimer"
         else:
             couleur, titre = (0, 200, 255), "Prepare-toi : %d" % int(etat.restant + 0.999)
         cv2.rectangle(vue, (0, 0), (w, int(95 * echelle)), (0, 0, 0), -1)
         cv2.putText(vue, _ascii(etat.consigne.texte) if etat.consigne else "", (8, int(28 * echelle)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6 * echelle, (255, 255, 255), 1)
         cv2.putText(vue, titre, (8, int(60 * echelle)), cv2.FONT_HERSHEY_SIMPLEX, 0.9 * echelle, couleur, 2)
-        cv2.putText(vue, "%s  %d/%d" % (_ascii(signe), etat.index + 1, etat.total), (8, int(88 * echelle)),
+        indice = "  v revoir  q quitter" if etat.phase is Phase.ATTENTE else ""
+        cv2.putText(vue, "%s  %d/%d%s" % (_ascii(signe), etat.index + 1, etat.total, indice), (8, int(88 * echelle)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6 * echelle, (255, 255, 255), 1)
         if etat.phase is Phase.CAPTURE:
             cv2.circle(vue, (w - 25, 25), 12, (0, 0, 255), -1)
         maintenant = time.monotonic()
-        if demo and etat.phase in (Phase.ATTENTE, Phase.PREPARATION):
-            vue = composer(vue, demo.image(maintenant))
+        if demo:  # panneau toujours présent, vide pendant la capture : la largeur de la fenêtre ne bouge jamais
+            visible = etat.phase in (Phase.ATTENTE, Phase.PREPARATION)
+            vue = composer(vue, ajuster(demo.image(maintenant), LARGEUR, HAUTEUR) if visible
+                           else panneau_vide(LARGEUR, HAUTEUR))
         cv2.imshow(FENETRE, vue)
         touche = cv2.waitKey(1) & 0xFF
         # Aucune touche prise en compte pendant une capture : un geste vers le clavier ne doit jamais être filmé.
@@ -141,7 +145,7 @@ def _rejouer(chemin: Path) -> None:
     debut = time.monotonic()
     try:
         while True:
-            vue = reduire(boucle.image(time.monotonic()), HAUTEUR_MAX).copy()
+            vue = ajuster(boucle.image(time.monotonic()), LARGEUR, HAUTEUR)
             cv2.putText(vue, "q = fermer", (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
             cv2.imshow(FENETRE, vue)
             if cv2.waitKey(30) & 0xFF == ord("q") or time.monotonic() - debut > 600:
