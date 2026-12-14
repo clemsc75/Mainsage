@@ -54,3 +54,18 @@ def test_trouver_demos_cherche_le_mot_dans_le_vocabulaire_parlr(tmp_path):
     assert [p.name for p in trouver_demos(tmp_path, "bonjour")] == ["bonjour.webm"]
     assert trouver_demos(tmp_path, "merci") == []  # fichier absent
     assert trouver_demos(tmp_path, "inconnu") == []
+
+
+def test_reduire_ramene_a_la_hauteur_max_en_gardant_les_proportions():
+    from lsf_engine.enregistrement.reference import reduire
+
+    grande = np.zeros((1920, 1080, 3), np.uint8)
+    petite = reduire(grande, 720)
+    assert petite.shape == (720, 405, 3)
+
+
+def test_reduire_laisse_une_petite_image_telle_quelle():
+    from lsf_engine.enregistrement.reference import reduire
+
+    image = np.zeros((300, 200, 3), np.uint8)
+    assert reduire(image, 720) is image

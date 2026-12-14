@@ -27,7 +27,7 @@ from ..vocabulaire import Vocabulaire
 from .capture import SourceOpenCV
 from .cli import _demander_consentement
 from .consignes import plan_consignes
-from .reference import BoucleDemo, charger_demo, composer, trouver_demos
+from .reference import BoucleDemo, charger_demo, composer, reduire, trouver_demos
 from .guide import Etat, Guide, Phase
 from .seance import jouer_mot
 from .session import SessionEnregistrement
@@ -35,6 +35,7 @@ from .source_zmq import SourceZmq
 
 log = logging.getLogger("lsf_engine.enregistrement")
 FENETRE = "Enregistreur guide LSF"
+HAUTEUR_MAX = 720  # pixels : au-delà, une image recadrée 9:16 déborde de l'écran
 
 
 def ouvrir_source(origine: str):
@@ -62,10 +63,12 @@ def _charger_demo(racine: Path | None, signe: str) -> BoucleDemo | None:
 def _afficheur(signe: str, demo: BoucleDemo | None = None, manuel: bool = False):
     import cv2
 
+    cv2.namedWindow(FENETRE, cv2.WINDOW_NORMAL)  # redimensionnable à la souris
+
     def afficher(etat: Etat, image):
         if image is None:
             return None
-        vue = image.copy()
+        vue = reduire(image, HAUTEUR_MAX).copy()
         h, w = vue.shape[:2]
         echelle = max(w / 640, 0.5)
         if etat.phase is Phase.CAPTURE:

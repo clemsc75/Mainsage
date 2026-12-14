@@ -36,6 +36,16 @@ def trouver_demos(racine: Path | str, signe: str) -> list[Path]:
     return [c for c in chemins if c.exists()]
 
 
+def reduire(image: np.ndarray, hauteur_max: int) -> np.ndarray:
+    """Ramène l'image à `hauteur_max` pixels de haut au plus (une image 9:16 plein format dépasse l'écran)."""
+    h, w = image.shape[:2]
+    if h <= hauteur_max:
+        return image
+    import cv2
+
+    return cv2.resize(image, (max(1, round(w * hauteur_max / h)), hauteur_max))
+
+
 def composer(direct: np.ndarray, demo: np.ndarray | None) -> np.ndarray:
     """Place la démonstration à droite de l'image en direct, à la même hauteur."""
     if demo is None:
