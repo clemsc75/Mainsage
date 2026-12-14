@@ -6,6 +6,7 @@ import hashlib
 import http.server
 import importlib.util
 import io
+import logging
 import random
 import socket
 import tempfile
@@ -194,6 +195,30 @@ class FausseCamera:
             self.cadence = int(nouvelle)
             return self.repondre(gestionnaire, ENVELOPPE % "<trt:SetVideoEncoderConfigurationResponse/>")
         return self.faute(gestionnaire, "ter:ActionNotSupported", "Optional Action Not Implemented")
+
+
+class TestJournalPartage(unittest.TestCase):
+    def test_sans_variable_les_logs_partages_restent_inactifs(self):
+        self.assertFalse(charger().configurer_journal({}))
+
+    def test_avec_dossier_une_erreur_est_journalisee(self):
+        racine_depot = Path(__file__).resolve().parents[4]
+        if not (racine_depot / "mainsage_logs").is_dir():
+            self.skipTest("module partagé mainsage_logs pas encore fusionné")
+        with tempfile.TemporaryDirectory() as dossier:
+            module = charger()
+            avant = logging.getLogger().handlers[:]
+            try:
+                self.assertTrue(module.configurer_journal({"MAINSAGE_LOG_DIR": dossier}))
+                logging.getLogger("onvif-camera").error("échec rtsp://u:p@cam/x")
+            finally:
+                for h in logging.getLogger().handlers[:]:
+                    if h not in avant:
+                        logging.getLogger().removeHandler(h)
+                        h.close()
+            texte = (Path(dossier) / "outils.jsonl").read_text(encoding="utf-8")
+            self.assertIn('"source": "outils"', texte)
+            self.assertNotIn("u:p", texte)
 
 
 class TestOnvifCamera(unittest.TestCase):
