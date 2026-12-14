@@ -80,7 +80,7 @@ def _afficheur(signe: str, demo: BoucleDemo | None = None, manuel: bool = False)
         h, w = vue.shape[:2]
         echelle = max(w / 640, 0.5)
         if etat.phase is Phase.CAPTURE:
-            couleur, titre = (0, 0, 255), "REC  %.1f s" % max(etat.restant, 0)
+            couleur, titre = (0, 0, 255), "REC  %d" % int(max(etat.restant, 0) + 0.999)
         elif etat.phase is Phase.PAUSE:
             couleur, titre = (0, 200, 0), "Bien. Baisse les mains."
         elif etat.phase is Phase.ATTENTE:
