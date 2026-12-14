@@ -16,3 +16,7 @@ dist/
 .idea/
 audits/
 .claude/
+
+# Vidéos d'essai (données personnelles : jamais dans le dépôt)
+*.avi
+*.mp4
