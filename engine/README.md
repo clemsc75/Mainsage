@@ -45,6 +45,32 @@ uv pip install --python .venv/bin/python torch --index-url https://download.pyto
 - Sortie : `data/enregistrements/videos/<signe>/<signeur>_NNN.mp4` et `meta.jsonl`. `data/` est ignoré par Git (données personnelles).
 - Vocabulaire : `config/vocabulaire.json` (liste provisoire, modifiable sans toucher au code).
 
+### Enregistreur guidé (recommandé)
+
+Il filme tout seul une série d'exemples variés d'un mot : lentement, à vitesse normale, rapidement, en grand,
+en petit, décalé à gauche ou à droite, plus près, plus loin, détendu, expressif (12 consignes qui se répètent).
+Chaque exemple : lecture de la consigne et décompte de 3 s, **capture de 3 s qui s'arrête seule**, pause d'1 s.
+Aucune touche à presser à la fin d'un geste (elle serait filmée) ; `q` dans la fenêtre n'agit que pendant une préparation.
+
+```bash
+# Terminal 1 (depuis la racine du dépôt) : l'acquisition suit et recadre le signeur. Seuil à 0 pour garder toutes les images.
+set -a; . acquisition/.env; set +a
+ACQ_ZMQ_ENDPOINT=tcp://127.0.0.1:5555 ACQ_DIFF_THRESHOLD=0 acquisition/.venv/bin/python -m acquisition
+
+# Terminal 2 : l'enregistreur (PULL ZeroMQ, bind sur 5555)
+cd engine
+.venv/bin/python -m lsf_engine.enregistrement.guide_cli --signeur s01 --source zmq://tcp://127.0.0.1:5555 --points data/points
+```
+
+- Au menu : taper un **nouveau mot** (ajouté à `config/vocabulaire.json`) ou le **numéro d'un mot déjà enregistré** pour continuer ;
+  l'outil reprend la série là où elle s'était arrêtée (`--cible`, 24 exemples par mot et par signeur par défaut, ~2 min 30).
+- `--source 0` (webcam), un fichier ou une URL RTSP fonctionnent aussi ; dans ce cas, pas de suivi du signeur.
+- Chaque clip garde sa consigne dans `meta.jsonl` (champ `consigne`). Avec `--points`, les points clés sont extraits après chaque mot
+  et rangés avec les clips pour l'entraînement.
+- Le consentement écrit est demandé au lancement et le signeur reste un code anonyme.
+
+L'ancien enregistreur manuel (`lsf_engine.enregistrement.cli`) reste disponible.
+
 ## 2. Extraire les points clés (MOT-01)
 
 ```bash
