@@ -13,6 +13,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from app.journal import configurer_journal
 from .formatting import format_event, format_status
 from .listener import listen
 
@@ -40,6 +41,7 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 
 def main(argv=None) -> int:
+    configurer_journal("client-terminal")
     args = parse_args(argv)
     color = not args.no_color and sys.stdout.isatty()
     try:
