@@ -18,6 +18,7 @@ import copy
 import hashlib
 import http.client
 import ipaddress
+import logging
 import math
 import os
 import re
@@ -457,15 +458,34 @@ def regler(client, chemin, profils, options_par_jeton, options) -> None:
     print(f"Pour revenir en arrière : --appliquer-cadence {actuelle}")
 
 
+def configurer_journal(environnement) -> bool:
+    """Active les logs partagés (module `mainsage_logs`) seulement si MAINSAGE_LOG_DIR ou MAINSAGE_LOG_URL est défini."""
+    if not (environnement.get("MAINSAGE_LOG_DIR") or environnement.get("MAINSAGE_LOG_URL")):
+        return False
+    racine_depot = str(Path(__file__).resolve().parents[3])
+    if racine_depot not in sys.path:
+        sys.path.append(racine_depot)
+    try:
+        from mainsage_logs import configurer
+    except ImportError:
+        return False
+    configurer("outils", env=environnement, console=False)
+    return True
+
+
 def main(arguments=None, environnement=None) -> int:
     environnement = os.environ if environnement is None else environnement
     options = construire_analyseur().parse_args(arguments)
+    configurer_journal(environnement)
+    journal = logging.getLogger("onvif-camera")
     try:
         executer(options, environnement)
     except ErreurAuthentification as erreur:
+        journal.error("identifiants refusés : %s", erreur)
         print(f"Erreur : {erreur}. Vérifiez le compte local de l'application.", file=sys.stderr)
         return 1
     except (ErreurOnvif, ErreurUsage) as erreur:
+        journal.error("%s", erreur)
         print(f"Erreur : {erreur}", file=sys.stderr)
         return 2
     return 0

@@ -17,6 +17,12 @@ from .sender import ZmqSender
 from .sources import FfmpegRtspSource, FileSource, RtspSource
 from .tracking import PtzTracker
 
+try:
+    from mainsage_logs import configurer
+except ImportError:  # module partagé absent (image réduite) : logs sur la console seulement
+    def configurer(source, **_):
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
 log = logging.getLogger("acquisition")
 
 
@@ -36,7 +42,7 @@ def _ptz(reglages: Settings, source):
 
 
 def main(argv=None, env=None) -> int:
-    logging.basicConfig(level=logging.INFO, format='{"t":"%(asctime)s","niveau":"%(levelname)s","src":"%(name)s","msg":"%(message)s"}')
+    configurer("acquisition")
     try:
         reglages = Settings.from_env(os.environ if env is None else env)
         source = _source(reglages)

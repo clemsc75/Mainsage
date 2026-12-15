@@ -53,7 +53,23 @@ wh_configurer() {
 
 # ------------------------------------------------------------------- messages
 
+wh_journal_partage() { # <niveau> <message> ; ligne JSON dans le dossier de logs commun (si MAINSAGE_LOG_DIR est défini)
+    [[ -n ${MAINSAGE_LOG_DIR:-} ]] || return 0
+    local message=${2//[$'\n\r\t']/ }
+    message=$(printf '%s' "$message" | sed -E 's#([a-zA-Z][a-zA-Z0-9+.-]*://)[^/ @]+@#\1***@#g')
+    message=${message//\\/\\\\}
+    message=${message//\"/\\\"}
+    local niveau=$1
+    [[ $niveau == ALERTE ]] && niveau=WARNING
+    [[ $niveau == ERREUR ]] && niveau=ERROR
+    mkdir -p "$MAINSAGE_LOG_DIR" 2>/dev/null || return 0
+    printf '{"t":"%s","source":"outils","niveau":"%s","logger":"wansview-hotspot","msg":"%s"}\n' \
+        "$(date -u '+%Y-%m-%dT%H:%M:%S.000Z')" "$niveau" "$message" \
+        >>"$MAINSAGE_LOG_DIR/outils.jsonl" 2>/dev/null || true
+}
+
 wh_journal() { # <niveau> <message> ; sans effet si WH_JOURNAL est vide
+    wh_journal_partage "$1" "$2"
     [[ -n ${WH_JOURNAL:-} ]] || return 0
     local message=${2//[$'\n\r\t']/ }
     message=${message//\"/\'}
