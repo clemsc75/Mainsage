@@ -61,3 +61,9 @@ def test_les_blocs_envoient_leurs_logs_au_conteneur_logs():
 
 def test_le_collecteur_n_est_publie_qu_en_local():
     assert all(str(p).startswith("127.0.0.1:") for p in SERVICES["logs"]["ports"])
+
+
+def test_images_amd64_pour_linux_et_windows():
+    for nom, s in SERVICES.items():
+        assert s["platform"] == "linux/amd64", nom
+        assert s.get("network_mode") != "host", f"{nom} : network_mode host n'existe pas sous Docker Desktop"

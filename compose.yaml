@@ -2,6 +2,7 @@
 # Lancement : cp .env.example .env, renseigner CAMERA_RTSP_URL, puis docker compose up --build
 
 x-commun: &commun
+  platform: linux/amd64   # mêmes images sous Linux et sous Docker Desktop (Windows, WSL2)
   restart: unless-stopped
   logging:
     driver: json-file
@@ -16,10 +17,12 @@ services:
       MTX_PATHS_CAM_SOURCE: "${CAMERA_RTSP_URL:?CAMERA_RTSP_URL manquant, voir .env.example}"
       MTX_API: "yes"
       MTX_WEBRTCADDITIONALHOSTS: ${WEBRTC_HOTE:-127.0.0.1}
+      MTX_WEBRTCLOCALTCPADDRESS: ":8189"   # repli TCP : plus fiable derrière Docker Desktop
       MTX_WEBRTCALLOWORIGIN: ${WEBRTC_ORIGINES:-*}
     ports:
       - "${WEBRTC_PORT:-8889}:8889"
       - "8189:8189/udp"
+      - "8189:8189/tcp"
 
   # Lecture RTSP, traitement, suivi PTZ ; envoie les images au moteur (ZeroMQ PUSH).
   acquisition:
@@ -27,6 +30,7 @@ services:
     build:
       context: .
       dockerfile: acquisition/Dockerfile
+      platforms: [linux/amd64]
     environment:
       MAINSAGE_LOG_URL: http://logs:9880/logs
       ACQ_SOURCE: rtsp://mediamtx:8554/cam
@@ -45,6 +49,7 @@ services:
     build:
       context: .
       dockerfile: engine/Dockerfile
+      platforms: [linux/amd64]
     environment:
       MAINSAGE_LOG_URL: http://logs:9880/logs
     command:
@@ -64,6 +69,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      platforms: [linux/amd64]
     environment:
       MAINSAGE_LOG_URL: http://logs:9880/logs
       MAINSAGE_DB_URL: sqlite:////donnees/mainsage.db
