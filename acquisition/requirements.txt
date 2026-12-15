@@ -1,0 +1,4 @@
+numpy>=1.26
+opencv-contrib-python>=4.9,<5
+mediapipe==0.10.21
+pyzmq>=25
