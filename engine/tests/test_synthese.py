@@ -242,3 +242,80 @@ def test_evaluer_refuse_du_synthetique():
     modele = ModeleGRU(DIM_REDUITE, 2, hidden=8)
     with pytest.raises(ConfigurationError, match="synthétique"):
         entrainement.evaluer(modele, [ex("s01"), ex("synth01", synthetique=True)])
+
+
+# --- vocabulaire restreint et validation croisée par signeur -------------------------------
+
+
+def test_generer_ne_part_que_des_signes_demandes(tmp_path):
+    ecrire_points(tmp_path)  # bonjour et merci
+    n = synthese.generer(tmp_path, 2, graine=0, signes={"merci"})
+    assert n == 2 * 3
+    assert {l["signe"] for l in lire(tmp_path) if l["origine"] == "synthetique"} == {"merci"}
+
+
+def test_main_limite_la_generation_au_vocabulaire(tmp_path):
+    ecrire_points(tmp_path)
+    voc = tmp_path / "vocabulaire.json"
+    voc.write_text(json.dumps({"signes": ["bonjour"]}), encoding="utf-8")
+    assert synthese.main(["--points", str(tmp_path), "--signeurs", "1", "--vocabulaire", str(voc)]) == 0
+    assert {l["signe"] for l in lire(tmp_path) if l["origine"] == "synthetique"} == {"bonjour"}
+
+
+def jeu_trois_signeurs():
+    """bonjour : s01, s02, s03 ; merci : s01, s02. Un clip synthétique par clip réel."""
+    exemples = []
+    for signeur, classe in [("s01", 0), ("s02", 0), ("s03", 0), ("s01", 1), ("s02", 1)]:
+        for j in range(2):
+            f = f"maison__{classe}__{signeur}_{j}"
+            exemples.append(ex(signeur, classe, f))
+            exemples.append(ex("synth01", classe, f"synth__{f}", True, f, signeur))
+    return exemples
+
+
+def test_validation_croisee_teste_chaque_vrai_signeur_sur_ses_seuls_vrais_clips(monkeypatch):
+    vus = []
+    vrai_entrainer = entrainement.entrainer
+
+    def espion(train, vocab, r):
+        vus.append(train)
+        return vrai_entrainer(train, vocab, entrainement.Reglages(epoques=1, taille_lot=8, multiplicateur_augmentation=1, hidden=8))
+
+    monkeypatch.setattr(entrainement, "entrainer", espion)
+    res = entrainement.validation_croisee(jeu_trois_signeurs(), Vocabulaire(("bonjour", "merci")), entrainement.Reglages())
+    assert [f["signeur"] for f in res["folds"]] == ["s01", "s02", "s03"]
+    assert [f["n"] for f in res["folds"]] == [4, 4, 2]
+    assert res["n"] == 10
+    for f, train in zip(res["folds"], vus):
+        assert not any(e.signeur == f["signeur"] for e in train)
+        assert not any(e.source_signeur == f["signeur"] for e in train)  # aucune fuite par le synthétique
+        assert any(e.synthetique for e in train)
+    assert 0.0 <= res["top1_moyen"] <= 1.0 and 0.0 <= res["top3_global"] <= 1.0
+
+
+def test_validation_croisee_refuse_un_seul_vrai_signeur():
+    with pytest.raises(ConfigurationError, match="au moins deux"):
+        entrainement.validation_croisee([ex("s01", 0, "a"), ex("s01", 1, "b")], Vocabulaire(("bonjour", "merci")), entrainement.Reglages())
+
+
+def test_main_validation_croisee_ecrit_les_mesures_et_le_modele_final(tmp_path):
+    pts = tmp_path / "points"
+    pts.mkdir()
+    lignes = []
+    for signeur in ("s01", "s02"):
+        for i, signe in enumerate(("bonjour", "merci")):
+            for j in range(2):
+                nom = f"maison__{signe}__{signeur}_{j}.npz"
+                np.savez_compressed(pts / nom, points=brut(100 * i + 10 * j + len(signeur) + int(signeur[-1])))
+                lignes.append({"signe": signe, "origine": "maison", "signeur": signeur, "fichier": nom})
+    (pts / "manifeste.jsonl").write_text("\n".join(json.dumps(l) for l in lignes) + "\n", encoding="utf-8")
+    voc = tmp_path / "vocabulaire.json"
+    voc.write_text(json.dumps({"signes": ["bonjour", "merci"]}), encoding="utf-8")
+    synthese.generer(pts, 2, graine=0)
+    sortie = tmp_path / "models" / "lsf.pt"
+    code = entrainement.main(["--points", str(pts), "--vocabulaire", str(voc), "--sortie", str(sortie),
+                              "--epoques", "1", "--multiplicateur", "1", "--validation-croisee"])
+    assert code == 0 and sortie.exists()
+    res = json.loads(sortie.with_suffix(".validation-croisee.json").read_text(encoding="utf-8"))
+    assert [f["signeur"] for f in res["folds"]] == ["s01", "s02"] and res["test_reel_uniquement"] is True
+    assert all(f["train_synthetique"] > 0 for f in res["folds"])

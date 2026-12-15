@@ -1,4 +1,4 @@
 {
-  "version": "provisoire",
-  "signes": ["bonjour", "merci", "au revoir", "oui", "non", "pardon", "ça va", "aide", "content", "manger"]
+  "version": "4-signes",
+  "signes": ["bonjour", "au revoir", "ça va", "merci"]
 }
