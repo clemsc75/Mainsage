@@ -5,6 +5,7 @@ Les vidéos viennent du jeu public de démonstration (parlr/lsf-data), lu en loc
 from __future__ import annotations
 
 import json
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -32,18 +33,44 @@ def trouver_demos(racine: Path | str, signe: str) -> list[Path]:
     if not index.exists():
         return []
     entrees = json.loads(index.read_text(encoding="utf-8"))
-    chemins = (racine / "videos" / e["video"] for e in entrees if e["key"] == signe)
+    chemins = (racine / "videos" / e["video"] for e in entrees if e["key"].lower() == signe.lower())
     return [c for c in chemins if c.exists()]
 
 
-def reduire(image: np.ndarray, hauteur_max: int) -> np.ndarray:
-    """Ramène l'image à `hauteur_max` pixels de haut au plus (une image 9:16 plein format dépasse l'écran)."""
-    h, w = image.shape[:2]
-    if h <= hauteur_max:
-        return image
+def ajuster(image: np.ndarray, largeur: int, hauteur: int) -> np.ndarray:
+    """Image de taille exactement `largeur` x `hauteur` : proportions gardées, bandes noires autour.
+
+    Le recadrage de l'acquisition change de taille d'une image à l'autre ; sans cadre fixe, la fenêtre saute.
+    """
     import cv2
 
-    return cv2.resize(image, (max(1, round(w * hauteur_max / h)), hauteur_max))
+    h, w = image.shape[:2]
+    echelle = min(largeur / w, hauteur / h)
+    nw, nh = max(1, round(w * echelle)), max(1, round(h * echelle))
+    redim = cv2.resize(image, (nw, nh))
+    cadre = np.zeros((hauteur, largeur, 3), np.uint8)
+    x, y = (largeur - nw) // 2, (hauteur - nh) // 2
+    cadre[y:y + nh, x:x + nw] = redim
+    return cadre
+
+
+def _normaliser(texte: str) -> str:
+    return unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().lower().strip()
+
+
+def rechercher_signes(racine: Path | str, texte: str, limite: int = 15) -> list[str]:
+    """Signes de la base parlr contenant `texte` (sans accent ni casse) ; ceux qui commencent par lui d'abord."""
+    index = Path(racine) / "vocabulaire.json"
+    if not index.exists() or not (cherche := _normaliser(texte)):
+        return []
+    cles = sorted({e["key"] for e in json.loads(index.read_text(encoding="utf-8"))}, key=_normaliser)
+    debut = [c for c in cles if _normaliser(c).startswith(cherche)]
+    milieu = [c for c in cles if cherche in _normaliser(c) and c not in debut]
+    return (debut + milieu)[:limite]
+
+
+def panneau_vide(largeur: int, hauteur: int) -> np.ndarray:
+    return np.zeros((hauteur, largeur, 3), np.uint8)
 
 
 def composer(direct: np.ndarray, demo: np.ndarray | None) -> np.ndarray:

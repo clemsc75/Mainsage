@@ -56,16 +56,26 @@ def test_trouver_demos_cherche_le_mot_dans_le_vocabulaire_parlr(tmp_path):
     assert trouver_demos(tmp_path, "inconnu") == []
 
 
-def test_reduire_ramene_a_la_hauteur_max_en_gardant_les_proportions():
-    from lsf_engine.enregistrement.reference import reduire
+def test_ajuster_donne_toujours_la_taille_demandee_quelle_que_soit_l_image():
+    from lsf_engine.enregistrement.reference import ajuster
 
-    grande = np.zeros((1920, 1080, 3), np.uint8)
-    petite = reduire(grande, 720)
-    assert petite.shape == (720, 405, 3)
+    for forme in [(1920, 1080), (900, 600), (300, 700), (720, 405), (10, 10)]:
+        vue = ajuster(np.full((*forme, 3), 200, np.uint8), 405, 720)
+        assert vue.shape == (720, 405, 3)
 
 
-def test_reduire_laisse_une_petite_image_telle_quelle():
-    from lsf_engine.enregistrement.reference import reduire
+def test_ajuster_garde_les_proportions_et_centre_avec_des_bandes_noires():
+    from lsf_engine.enregistrement.reference import ajuster
 
-    image = np.zeros((300, 200, 3), np.uint8)
-    assert reduire(image, 720) is image
+    large = np.full((100, 400, 3), 255, np.uint8)  # 4:1 dans un cadre 2:1 -> bandes en haut et en bas
+    vue = ajuster(large, 200, 100)
+    assert vue[0, 100, 0] == 0 and vue[-1, 100, 0] == 0  # bandes
+    assert vue[50, 100, 0] == 255  # image au centre
+    assert vue[50, 0, 0] == 255 and vue[50, -1, 0] == 255  # pleine largeur
+
+
+def test_panneau_vide_a_la_taille_demandee():
+    from lsf_engine.enregistrement.reference import panneau_vide
+
+    p = panneau_vide(405, 720)
+    assert p.shape == (720, 405, 3) and not p.any()

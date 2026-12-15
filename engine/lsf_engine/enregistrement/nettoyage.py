@@ -27,6 +27,20 @@ def _retirer_manifeste(sortie: Path, signeur: str, mot: str | None) -> None:
     manifeste.write_text("".join(l + "\n" for l in gardees), encoding="utf-8")
 
 
+def supprimer_points(sortie: Path | str, signe: str, signeur: str, chemin_clip: Path) -> None:
+    """Retire les points clés d'un seul clip enregistré (fichier .npz et ligne du manifeste)."""
+    from ..extraction_lot import Clip, _nom_npz
+
+    sortie = Path(sortie)
+    nom = _nom_npz(Clip(signe, chemin_clip, "maison", signeur))
+    (sortie / nom).unlink(missing_ok=True)
+    manifeste = sortie / "manifeste.jsonl"
+    if manifeste.exists():
+        gardees = [l for l in manifeste.read_text(encoding="utf-8").splitlines()
+                   if l.strip() and json.loads(l)["fichier"] != nom]
+        manifeste.write_text("".join(l + "\n" for l in gardees), encoding="utf-8")
+
+
 def purger(racine: Path | str, signeur: str, mot: str | None = None, points: Path | str | None = None) -> int:
     """Efface les exemples du signeur (d'un seul mot si `mot`) ; renvoie le nombre de clips supprimés."""
     racine = Path(racine)

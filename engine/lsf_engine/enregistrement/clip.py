@@ -12,8 +12,11 @@ from .capture import SourceVideo
 
 
 def capturer_duree(source: SourceVideo, duree_s: float, horloge: Callable[[], float] = time.monotonic,
-                   avant_image: Callable[[np.ndarray], None] | None = None) -> tuple[list[np.ndarray], float]:
-    """Lit la source pendant `duree_s` ; renvoie (images, durée réelle) pour en déduire la cadence."""
+                   avant_image: Callable[[np.ndarray, float], None] | None = None) -> tuple[list[np.ndarray], float]:
+    """Lit la source pendant `duree_s` ; renvoie (images, durée réelle) pour en déduire la cadence.
+
+    `avant_image(image, ecoule)` est appelé pour chaque image avec les secondes écoulées depuis le début.
+    """
     debut = horloge()
     images: list[np.ndarray] = []
     while (maintenant := horloge()) - debut < duree_s:
@@ -25,7 +28,7 @@ def capturer_duree(source: SourceVideo, duree_s: float, horloge: Callable[[], fl
             break
         images.append(image)
         if avant_image:
-            avant_image(image)
+            avant_image(image, maintenant - debut)
     if not images:
         raise EnregistrementError("Aucune image reçue pendant la capture.")
     return images, max(horloge() - debut, 1e-6)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -43,7 +44,7 @@ def jouer_mot(
         if etat.debut_capture:
             consigne = etat.consigne or guide.consignes[etat.index]
             images, duree = capturer_duree(
-                source, guide.duree, horloge, avant_image=lambda im: afficher(etat, im)
+                source, guide.duree, horloge, avant_image=lambda im, ecoule: afficher(replace(etat, restant=max(guide.duree - ecoule, 0.0)), im)
             )
             fps = len(images) / duree
             chemin = session.prochain_chemin(guide.signe)

@@ -20,6 +20,7 @@ from .inference import MessageMoteur, Reconnaisseur, construire_message
 from .keypoints import aplatir
 from .publication import PublieurBackend
 from .segmentation import Segment, Segmenteur
+from .journal import configurer_journal
 
 log = logging.getLogger(__name__)
 
@@ -144,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--backend", default=None, help="URL du backend (POST), ex. http://127.0.0.1:8000/api/recognitions")
     p.add_argument("--session", default="rejeu")
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurer_journal("moteur")
     publieur = PublieurDebug(args.debug)
     try:
         modele, vocab, longueur, version = charger_modele(args.modele)

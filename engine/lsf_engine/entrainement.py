@@ -20,11 +20,12 @@ import torch
 from torch import nn
 
 from .augmentation import augmenter
-from .dataset import Exemple, charger_exemples, separer
+from .dataset import Exemple, charger_exemples, choisir_clips_test, separer
 from .errors import ConfigurationError, MoteurError
 from .modele import ModeleGRU, sauvegarder_modele
 from .pretraitement import DIM_REDUITE
 from .vocabulaire import Vocabulaire
+from .journal import configurer_journal
 
 log = logging.getLogger(__name__)
 VERSION_MODELE = "0.3.0"
@@ -85,7 +86,9 @@ def entrainer(train: list[Exemple], vocabulaire: Vocabulaire, r: Reglages) -> Mo
 @torch.no_grad()
 def evaluer(modele: ModeleGRU, test: list[Exemple]) -> dict[str, float]:
     if not test:
-        raise ConfigurationError("Aucun exemple de test : enregistre des signeurs à part (--signeurs-test).")
+        raise ConfigurationError("Aucun exemple de test : enregistre des signeurs à part (--signeurs-test) ou utilise --test-par-mot.")
+    if any(e.synthetique for e in test):
+        raise ConfigurationError("Le jeu de test contient des clips synthétiques : l'évaluation exige de vrais enregistrements.")
     modele.eval()
     x = torch.from_numpy(np.stack([e.x for e in test]))
     y = torch.tensor([e.classe for e in test])
@@ -98,21 +101,29 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--points", type=Path, default=Path("data/points"))
     p.add_argument("--vocabulaire", type=Path, default=Path("config/vocabulaire.json"))
     p.add_argument("--signeurs-test", nargs="*", default=[], help="codes des signeurs réservés au test")
+    p.add_argument("--test-par-mot", type=int, default=0, help="réserve les K derniers vrais clips de chaque signe au test")
+    p.add_argument("--sans-synthetique", action="store_true", help="ignore les signeurs synthétiques")
     p.add_argument("--sortie", type=Path, default=Path("models/lsf-0.3.0.pt"))
     p.add_argument("--epoques", type=int, default=Reglages.epoques)
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurer_journal("entrainement")
     try:
         r = Reglages(epoques=args.epoques)
         vocab = Vocabulaire.depuis_fichier(args.vocabulaire)
         exemples = charger_exemples(args.points, vocab, r.longueur)
-        train, test = separer(exemples, set(args.signeurs_test))
+        if args.sans_synthetique:
+            exemples = [e for e in exemples if not e.synthetique]
+        clips_test = choisir_clips_test(exemples, args.test_par_mot) if args.test_par_mot else frozenset()
+        train, test = separer(exemples, set(args.signeurs_test), clips_test)
+        n_synth = sum(e.synthetique for e in train)
+        log.info("Entraînement : %d clips réels + %d clips synthétiques ; test : %d vrais clips.", len(train) - n_synth, n_synth, len(test))
         modele = entrainer(train, vocab, r)
         sauvegarder_modele(modele, vocab, r.longueur, args.sortie, VERSION_MODELE)
         log.info("Modèle enregistré : %s", args.sortie)
         if test:
             mesures = evaluer(modele, test)
             log.info("Test : top1 %.1f %%, top3 %.1f %% (%d exemples)", 100 * mesures["top1"], 100 * mesures["top3"], mesures["n"])
+            mesures |= {"train_reel": len(train) - n_synth, "train_synthetique": n_synth, "test_reel_uniquement": True}
             args.sortie.with_suffix(".mesures.json").write_text(json.dumps(mesures), encoding="utf-8")
         else:
             log.warning("Pas de jeu de test : précision non mesurée.")

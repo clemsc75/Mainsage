@@ -75,3 +75,9 @@ def test_capture_sans_aucune_image_reste_une_erreur():
 
     with pytest.raises(EnregistrementError):
         capturer_duree(Muette(), 1.0, horloge=Horloge(0.1))
+
+
+def test_avant_image_recoit_le_temps_ecoule_depuis_le_debut():
+    vus = []
+    capturer_duree(SourceInfinie(), 1.0, horloge=Horloge(0.25), avant_image=lambda im, ecoule: vus.append(ecoule))
+    assert vus == sorted(vus) and vus[0] < 0.5 and vus[-1] > 0.5

@@ -81,3 +81,14 @@ def test_apres_clip_est_appele_avec_le_chemin(tmp_path):
     jouer_mot(session, guide, Source(), horloge=Horloge(), afficher=lambda e, i: None, ecrire=ecrire_faux,
               apres_clip=vus.append)
     assert len(vus) == 1 and vus[0].name == "s01_001.mp4"
+
+
+def test_le_decompte_de_capture_descend_pendant_le_film(tmp_path):
+    ecrire_faux.appels = []
+    session, guide = preparer(tmp_path, 1)  # capture de 3 s
+    restants = []
+    jouer_mot(session, guide, Source(), horloge=Horloge(0.1),
+              afficher=lambda e, i: restants.append(e.restant) if e.phase is Phase.CAPTURE else None,
+              ecrire=ecrire_faux)
+    assert restants[0] > 2.5 and restants[-1] < 0.5
+    assert restants == sorted(restants, reverse=True) and len(set(restants)) > 10

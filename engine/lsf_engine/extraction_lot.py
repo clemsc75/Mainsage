@@ -21,6 +21,7 @@ from .enregistrement.session import nom_de_dossier
 from .errors import MoteurError
 from .keypoints import Extracteur, extraire_video
 from .vocabulaire import Vocabulaire
+from .journal import configurer_journal
 
 log = logging.getLogger(__name__)
 
@@ -71,11 +72,10 @@ def extraire_lot(clips: list[Clip], sortie: Path | str, extracteur: Extracteur) 
     if manifeste.exists():
         deja = {json.loads(l)["fichier"] for l in manifeste.read_text(encoding="utf-8").splitlines()}
     ajoutes = 0
+    a_traiter = [c for c in clips if _nom_npz(c) not in deja]  # la progression ne compte que ce qui reste à faire
     with manifeste.open("a", encoding="utf-8") as f:
-        for clip in clips:
+        for clip in a_traiter:
             nom = _nom_npz(clip)
-            if nom in deja:
-                continue
             try:
                 points = extraire_video(clip.chemin, extracteur)
             except MoteurError as e:
@@ -91,7 +91,7 @@ def extraire_lot(clips: list[Clip], sortie: Path | str, extracteur: Extracteur) 
             )
             f.flush()
             ajoutes += 1
-            log.info("%d/%d %s", ajoutes, len(clips), clip.signe)
+            log.info("%d/%d %s", ajoutes, len(a_traiter), clip.signe)
     return ajoutes
 
 
@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--vocabulaire", type=Path, default=Path("config/vocabulaire.json"))
     p.add_argument("--complexite", type=int, default=1, choices=(0, 1, 2), help="MediaPipe : 0 = lite")
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurer_journal("extraction")
     try:
         vocab = Vocabulaire.depuis_fichier(args.vocabulaire)
         clips: list[Clip] = []

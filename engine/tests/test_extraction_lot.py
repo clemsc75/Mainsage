@@ -77,3 +77,19 @@ def test_extraire_lot_reprend_sans_refaire(tmp_path):
     assert extraire_lot([clip], tmp_path / "o", ext) == 0
     assert ext.appels == 3
     assert len((tmp_path / "o" / "manifeste.jsonl").read_text().splitlines()) == 1
+
+
+def test_la_progression_compte_les_clips_a_traiter_pas_ceux_deja_faits(tmp_path, caplog):
+    import logging
+
+    clips = []
+    for nom in ("a", "b", "c"):
+        v = tmp_path / f"{nom}.mp4"
+        ecrire_video(v, 3)
+        clips.append(Clip(nom, v, "maison", "s01"))
+    ext = ExtracteurFaux()
+    extraire_lot(clips[:1], tmp_path / "o", ext)  # « a » est déjà fait
+    with caplog.at_level(logging.INFO):
+        extraire_lot(clips, tmp_path / "o", ext)
+    progression = [r.getMessage() for r in caplog.records if "/" in r.getMessage()]
+    assert progression == ["1/2 b", "2/2 c"]
