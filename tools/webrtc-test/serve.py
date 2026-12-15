@@ -2,7 +2,7 @@
 import http.server
 import socketserver
 
-PORT = 8000
+PORT = 8001
 with socketserver.TCPServer(("", PORT), http.server.SimpleHTTPRequestHandler) as httpd:
     print(f"http://localhost:{PORT}/index.html")
     httpd.serve_forever()
