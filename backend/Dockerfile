@@ -6,7 +6,7 @@ COPY backend/requirements.txt .
 RUN pip install -r requirements.txt
 COPY backend/ .
 COPY mainsage_logs/ /app/mainsage_logs/
-RUN useradd --system --uid 10001 mainsage && mkdir /donnees && chown mainsage /donnees
+RUN useradd --system --create-home --uid 10001 mainsage && mkdir /donnees && chown mainsage /donnees
 USER mainsage
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=5 \
