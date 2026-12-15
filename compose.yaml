@@ -1,0 +1,113 @@
+# Stack complète de Mainsage : un conteneur par bloc (cahier des charges, § 4).
+# Lancement : cp .env.example .env, renseigner CAMERA_RTSP_URL, puis docker compose up --build
+
+x-commun: &commun
+  platform: linux/amd64   # mêmes images sous Linux et sous Docker Desktop (Windows, WSL2)
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # Seule connexion à la caméra : redistribue le flux en RTSP (acquisition) et en WebRTC (navigateur).
+  mediamtx:
+    <<: *commun
+    image: bluenviron/mediamtx:1.9.3
+    environment:
+      MTX_PATHS_CAM_SOURCE: "${CAMERA_RTSP_URL:?CAMERA_RTSP_URL manquant, voir .env.example}"
+      MTX_API: "yes"
+      MTX_WEBRTCADDITIONALHOSTS: ${WEBRTC_HOTE:-127.0.0.1}
+      MTX_WEBRTCLOCALTCPADDRESS: ":8189"   # repli TCP : plus fiable derrière Docker Desktop
+      MTX_WEBRTCALLOWORIGIN: ${WEBRTC_ORIGINES:-*}
+    ports:
+      - "${WEBRTC_PORT:-8889}:8889"
+      - "8189:8189/udp"
+      - "8189:8189/tcp"
+
+  # Lecture RTSP, traitement, suivi PTZ ; envoie les images au moteur (ZeroMQ PUSH).
+  acquisition:
+    <<: *commun
+    build:
+      context: .
+      dockerfile: acquisition/Dockerfile
+      platforms: [linux/amd64]
+    environment:
+      MAINSAGE_LOG_URL: http://logs:9880/logs
+      ACQ_SOURCE: rtsp://mediamtx:8554/cam
+      ACQ_ZMQ_ENDPOINT: tcp://moteur:5555
+      ACQ_ONVIF_HOST: ${ACQ_ONVIF_HOST:-}
+      ACQ_ONVIF_PORT: ${ACQ_ONVIF_PORT:-8899}
+      ACQ_ONVIF_USER: ${ACQ_ONVIF_USER:-}
+      ACQ_ONVIF_PASSWORD: ${ACQ_ONVIF_PASSWORD:-}
+    depends_on:
+      mediamtx: { condition: service_started }
+      moteur: { condition: service_started }
+
+  # MediaPipe + GRU PyTorch (CPU) ; reçoit les images (ZeroMQ PULL) et poste les traductions au backend.
+  moteur:
+    <<: *commun
+    build:
+      context: .
+      dockerfile: engine/Dockerfile
+      platforms: [linux/amd64]
+    environment:
+      MAINSAGE_LOG_URL: http://logs:9880/logs
+    command:
+      - --modele=/modeles/${MODELE_FICHIER:-lsf-0.3.0.pt}
+      - --zmq=tcp://0.0.0.0:5555
+      - --seuil=${MODELE_SEUIL:-0.5}
+      - --backend=http://backend:8000/api/recognitions
+      - --session=${SESSION_ID:-direct}
+    volumes:
+      - ${MODELES_DIR:-./models}:/modeles:ro
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # API REST + WebSocket ; SQLite dans un volume.
+  backend:
+    <<: *commun
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      platforms: [linux/amd64]
+    environment:
+      MAINSAGE_LOG_URL: http://logs:9880/logs
+      MAINSAGE_DB_URL: sqlite:////donnees/mainsage.db
+      MAINSAGE_UPLOAD_DIR: /donnees/uploads
+      MAINSAGE_MEDIAMTX_API: http://mediamtx:9997
+      MAINSAGE_VIDEO_URL: http://${WEBRTC_HOTE:-localhost}:${WEBRTC_PORT:-8889}/cam
+      MAINSAGE_WHEP_URL: http://${WEBRTC_HOTE:-localhost}:${WEBRTC_PORT:-8889}/cam/whep
+      MAINSAGE_CORS_ORIGINS: ${CORS_ORIGINES:-http://localhost:8080}
+    volumes:
+      - donnees-backend:/donnees
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      - mediamtx
+
+  # Journal centralisé : reçoit les lignes JSON des autres blocs (et des scripts lancés hors Docker) et les range
+  # par source dans MAINSAGE_LOG_DIR de l'hôte, lisible avec `python -m mainsage_logs`. Port local seulement.
+  logs:
+    <<: *commun
+    build:
+      context: .
+      dockerfile: logs/Dockerfile
+    user: "${LOG_UID:-1000}:${LOG_GID:-1000}"
+    environment:
+      MAINSAGE_LOG_DIR: /logs
+    volumes:
+      - ${MAINSAGE_LOG_DIR:-../mainsage-logs}:/logs
+    ports:
+      - "127.0.0.1:${LOG_PORT:-9880}:9880"
+
+  # Interface d'Iuliana : fichiers statiques servis par nginx.
+  frontend:
+    <<: *commun
+    image: nginx:1.27-alpine
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+
+volumes:
+  donnees-backend:
