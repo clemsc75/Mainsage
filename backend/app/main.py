@@ -14,6 +14,7 @@ from .config import Config
 from .db import init_db, make_engine
 from .errors import NotFoundError, UploadError
 from .hub import Hub
+from .journal import configurer_journal
 from .repository import Repository
 from .schemas import (GestureIn, GestureState, Heartbeat, RecognitionIn, Session, Settings, Source, Status,
                       Translation)
@@ -27,6 +28,7 @@ MULTIPART_OVERHEAD = 64 * 1024
 
 def create_app(config: Config | None = None, clock: Callable[[], datetime] = utc_now,
                camera_probe: Callable[[], bool] | None = None) -> FastAPI:
+    configurer_journal("backend")
     config = config or Config.from_env()
     engine = make_engine(config.db_url)
     hub = Hub()

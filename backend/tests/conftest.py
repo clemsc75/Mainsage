@@ -15,6 +15,12 @@ MSG = {  # exemple du cahier des charges §5
 }
 
 
+@pytest.fixture(autouse=True)
+def _logs_isoles(tmp_path, monkeypatch):
+    """Les tests n'écrivent jamais dans le vrai dossier de logs."""
+    monkeypatch.setenv("MAINSAGE_LOG_DIR", str(tmp_path / "logs"))
+
+
 class FakeClock:
     """Horloge réglable : les tests de latence et d'activité du moteur n'attendent jamais."""
 
