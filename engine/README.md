@@ -43,7 +43,7 @@ uv pip install --python .venv/bin/python torch --index-url https://download.pyto
 - `--signeur` : code **anonyme** (s01, s02…), jamais un nom. Le programme demande le **consentement écrit** et refuse sans.
 - `n` / `p` changent de signe, `ESPACE` : compte à rebours de 2 s puis 3 s de film, `q` quitte.
 - Sortie : `data/enregistrements/videos/<signe>/<signeur>_NNN.mp4` et `meta.jsonl`. `data/` est ignoré par Git (données personnelles).
-- Vocabulaire : `config/vocabulaire.json` (liste provisoire, modifiable sans toucher au code).
+- Vocabulaire : `config/vocabulaire.json` (4 signes : bonjour, au revoir, ça va, merci ; modifiable sans toucher au code).
 
 ### Enregistreur guidé (recommandé)
 
@@ -109,13 +109,15 @@ Copier `data/points/` sur le PC fixe (ou refaire l'extraction), puis :
 Faute de jeu de données LSF avec plusieurs signeurs, `lsf_engine.synthese` fabrique des signeurs fictifs `synth01`, `synth02`… à partir des **points clés** des vrais enregistrements (proportions du corps, taille des mains, amplitude, vitesse, échelle, position, inclinaison, bruit ; miroir désactivé par défaut car il peut changer le sens d'un signe, option `--miroir-mots`).
 
 ```bash
-.venv/bin/python -m lsf_engine.synthese --points data/points --signeurs 10 --graine 0   # 0 = tout supprimer
+.venv/bin/python -m lsf_engine.synthese --points data/points --signeurs 40 --graine 0   # 40 par défaut ; 0 = tout supprimer ; limité aux mots du vocabulaire
 .venv/bin/python -m lsf_engine.entrainement --points data/points --test-par-mot 1 --sortie models/lsf-0.3.0.pt
 ```
 
 - Chaque clip est marqué : nom `synthetique__…`, `origine: "synthetique"` et `synthetique: true` dans le manifeste, profil et graine dans `meta-synthese.jsonl`.
 - Entraînement uniquement : `separer` et `evaluer` lèvent une `ConfigurationError` si le test contient du synthétique, et écartent de l'entraînement tout synthétique issu d'un clip de test.
 - Reproductible : même graine, mêmes signeurs.
+- Évaluation avec 3 vrais signeurs : `--validation-croisee` met chaque vrai signeur de côté à tour de rôle (entraînement sur les autres, plus leurs synthétiques sauf ceux qui en dérivent), écrit `<sortie>.validation-croisee.json`, puis entraîne le modèle final sur tout. Avec beaucoup de synthétique, baisse `--multiplicateur` (1 pour 40 signeurs).
+- Choix et limites : voir [docs/signeurs-synthetiques.md](docs/signeurs-synthetiques.md).
   Avec un seul exemple public par signe, ce test doit venir de tes enregistrements : mesurer sur l'augmentation d'une vidéo d'entraînement serait trompeur.
 - Le programme utilise CUDA s'il est disponible et écrit `models/lsf-0.3.0.pt` et `lsf-0.3.0.mesures.json`.
 - Rapporter à Clément le top 1 / top 3 affiché à la fin ; copier le `.pt` sur le portable.
