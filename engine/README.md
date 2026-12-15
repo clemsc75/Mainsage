@@ -101,6 +101,21 @@ Copier `data/points/` sur le PC fixe (ou refaire l'extraction), puis :
 ```
 
 - `--signeurs-test` : codes des signeurs **jamais vus** à l'entraînement, utilisés pour mesurer le top 1 / top 3.
+- `--test-par-mot K` : avec un seul vrai signeur, réserve les K dernières **vraies** répétitions de chaque signe au test.
+- `--sans-synthetique` : ignore les signeurs synthétiques.
+
+### Signeurs synthétiques (limite assumée)
+
+Faute de jeu de données LSF avec plusieurs signeurs, `lsf_engine.synthese` fabrique des signeurs fictifs `synth01`, `synth02`… à partir des **points clés** des vrais enregistrements (proportions du corps, taille des mains, amplitude, vitesse, échelle, position, inclinaison, bruit ; miroir désactivé par défaut car il peut changer le sens d'un signe, option `--miroir-mots`).
+
+```bash
+.venv/bin/python -m lsf_engine.synthese --points data/points --signeurs 10 --graine 0   # 0 = tout supprimer
+.venv/bin/python -m lsf_engine.entrainement --points data/points --test-par-mot 1 --sortie models/lsf-0.3.0.pt
+```
+
+- Chaque clip est marqué : nom `synthetique__…`, `origine: "synthetique"` et `synthetique: true` dans le manifeste, profil et graine dans `meta-synthese.jsonl`.
+- Entraînement uniquement : `separer` et `evaluer` lèvent une `ConfigurationError` si le test contient du synthétique, et écartent de l'entraînement tout synthétique issu d'un clip de test.
+- Reproductible : même graine, mêmes signeurs.
   Avec un seul exemple public par signe, ce test doit venir de tes enregistrements : mesurer sur l'augmentation d'une vidéo d'entraînement serait trompeur.
 - Le programme utilise CUDA s'il est disponible et écrit `models/lsf-0.3.0.pt` et `lsf-0.3.0.mesures.json`.
 - Rapporter à Clément le top 1 / top 3 affiché à la fin ; copier le `.pt` sur le portable.
