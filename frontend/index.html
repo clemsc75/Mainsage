@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Mainsage</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <header>
+            <nav>
+                <h1>Mainsage</h1>
+                <ul>
+                    <li><a href="#accueil">Accueil</a></li>
+                    <li><a href="#traduction">Traduction</a></li>
+                    <li><a href="#apropos"></a>A propos</li>
+                </ul>
+            </nav>
+        </header>
+        <main>
+            <section id="acceuil">
+                <h2>Le language des signes, en temps reel.</h2>
+                <p>Faites un signe devant la caméra et découvrez sa traduction !</p>
+            </section>
+
+            <section id="etat-systeme">
+                <h2>État du système</h2>
+
+                <p>Caméra : <span id="etat-camera">Vérification...</span></p>
+                <p>Moteur : <span id="etat-moteur">Vérification...</span></p>
+                <p>Latence : <span id="latence">-- ms</span></p>
+                <p>Images par seconde : <span id="fps">--</span></p>
+            </section>
+
+            <section id="traduction">
+                <h2>Reconnaissance des signes</h2>
+
+                <div id="camera">
+                    <h3>Flux video</h3>
+                    <div id="video-container">
+                        <video id="video" autoplay playsinline muted></video>
+                        <p id="video-message">En attente du flux video</p>
+                    </div>
+                </div>
+
+                <div id="resultat">
+                    <h3>Traduction</h3>
+                    <p id="mot-reconnu">En attente d'un signe...</p>
+                    <p id="probabilite">Probabilité : -- %</p>
+                    <div id="alternatives">
+                        <h4>Autres propositions</h4>
+                        <ul id="liste-alternatives">
+                            <li>Aucune proposition pour le moment.</li>
+                        </ul>
+                    </div>
+                    <!--<button id="bouton-test">Tester une traduction</button>-->
+                </div>
+            </section>
+
+            <section id="historique">
+                <h2>Historique des traductions</h2>
+                <ul id="liste-traductions">
+                    <li>Aucune traduction pour le moment.</li>
+                </ul>
+            </section>
+
+            <section id="apropos">
+                <h2>A propos de Mainsage</h2>
+                <p>Mainsage est un projet visant a faciliter la communication grâce à la reconnaissance du language des signes.</p>
+            </section>
+        </main>
+
+        <footer>
+            <p>Mainsage - Projet de Clément et Iuliana 2026</p>
+        </footer>
+
+        <script src="script.js"></script>
+    </body>
+</html>
