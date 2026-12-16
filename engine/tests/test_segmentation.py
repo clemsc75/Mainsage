@@ -106,5 +106,5 @@ def test_en_geste_indique_le_signeur_actif():
 
 def test_reglages_par_defaut_adaptes_a_15_images_par_seconde():
     seg = Segmenteur()
-    assert seg.longueur_min == 15  # moins d'une seconde de geste : ignoré
+    assert seg.longueur_min == 8   # un « merci » rapide dure 10 à 20 images : ne pas l'ignorer
     assert seg.images_fin == 5     # ~0,33 s au repos suffit à clore un signe
