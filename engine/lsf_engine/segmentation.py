@@ -38,7 +38,7 @@ def mains_actives(image: np.ndarray, marge: float = 1.2) -> bool:
 
 
 class Segmenteur:
-    def __init__(self, images_debut: int = 3, images_fin: int = 8, longueur_min: int = 8) -> None:
+    def __init__(self, images_debut: int = 3, images_fin: int = 5, longueur_min: int = 15) -> None:
         self.images_debut, self.images_fin, self.longueur_min = images_debut, images_fin, longueur_min
         self._actives = 0
         self._repos = 0
