@@ -43,7 +43,7 @@
 //Connexion à L'API
 
 function recupererEtatServeur() {
-    fetch("http://localhost:8000/api/status")
+    return fetch("http://localhost:8000/api/status")
 
     .then(function(reponse) {
         return reponse.json();
@@ -56,13 +56,15 @@ function recupererEtatServeur() {
         document.getElementById("etat-moteur").textContent = donnees.engine_active ? "Actif" : "Inactif";
         document.getElementById("latence").textContent = donnees.latency_ms + " ms";
         document.getElementById("fps").textContent = donnees.fps_after_selection;
+        return donnees;
     })
     
     .catch(function(erreur) {
         console.log("Erreur de connexion:", erreur);
+        return null;
     });
 }
-recupererEtatServeur();
+const promesseEtat = recupererEtatServeur();
 
 //Connexion Websocket
 
@@ -147,9 +149,10 @@ socket.onclose = function() {
 
 const video = document.getElementById("video");
 const videoMessage = document.getElementById("video-message");
-const URL_WHEP = "http://localhost:8889/test/whep";
+//Adresse de repli si /api/status ne donne pas whep_url (flux "cam" de la pile Docker)
+const URL_WHEP_DEFAUT = "http://localhost:8889/cam/whep";
 let connexionVideo = null;
-async function connecterFluxVideo() {
+async function connecterFluxVideo(urlWhep) {
     try {
         videoMessage.textContent = "Connexion à la caméra...";
         connexionVideo = new RTCPeerConnection();
@@ -180,7 +183,7 @@ async function connecterFluxVideo() {
             }
         });
 
-        const reponse = await fetch(URL_WHEP, {
+        const reponse = await fetch(urlWhep || URL_WHEP_DEFAUT, {
             method: "POST",
             headers: {
                 "Content-Type": "application/sdp"
@@ -206,4 +209,6 @@ async function connecterFluxVideo() {
 }
 
 //Enfin, le lancement de la connexion ! =D
-connecterFluxVideo();
+promesseEtat.then(function(donnees) {
+    connecterFluxVideo(donnees && donnees.whep_url);
+});
