@@ -10,6 +10,7 @@ from .vocabulaire import Vocabulaire
 
 
 class ModeleGRU(nn.Module):
+    """Réseau GRU qui classe une séquence de points clés parmi les signes du vocabulaire."""
     def __init__(self, dim_entree: int, nb_classes: int, hidden: int = 128, couches: int = 2, dropout: float = 0.3):
         super().__init__()
         self.config = dict(dim_entree=dim_entree, nb_classes=nb_classes, hidden=hidden, couches=couches, dropout=dropout)
@@ -17,11 +18,13 @@ class ModeleGRU(nn.Module):
         self.tete = nn.Sequential(nn.Dropout(dropout), nn.Linear(hidden, nb_classes))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Renvoie les scores de chaque classe pour un lot de séquences."""
         sortie, _ = self.gru(x)
         return self.tete(sortie[:, -1, :])
 
 
 def sauvegarder_modele(modele: ModeleGRU, vocabulaire: Vocabulaire, longueur: int, chemin: Path | str, version: str) -> None:
+    """Enregistre le modèle avec sa configuration, son vocabulaire, sa longueur de séquence et sa version."""
     Path(chemin).parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
@@ -36,6 +39,7 @@ def sauvegarder_modele(modele: ModeleGRU, vocabulaire: Vocabulaire, longueur: in
 
 
 def charger_modele(chemin: Path | str) -> tuple[ModeleGRU, Vocabulaire, int, str]:
+    """Recharge un modèle sauvegardé ; renvoie le modèle, le vocabulaire, la longueur et la version."""
     d = torch.load(chemin, map_location="cpu", weights_only=True)
     modele = ModeleGRU(**d["config"])
     modele.load_state_dict(d["etat"])

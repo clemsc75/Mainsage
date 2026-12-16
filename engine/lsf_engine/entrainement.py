@@ -33,6 +33,7 @@ VERSION_MODELE = "0.3.0"
 
 @dataclass(frozen=True)
 class Reglages:
+    """Hyperparamètres de l'entraînement (époques, taille de lot, taux d'apprentissage, taille cachée, longueur, graine)."""
     epoques: int = 80
     taille_lot: int = 32
     multiplicateur_augmentation: int = 30  # copies augmentées de chaque exemple par époque
@@ -43,6 +44,7 @@ class Reglages:
 
 
 def precision_topk(logits: torch.Tensor, cibles: torch.Tensor, k: int) -> float:
+    """Part des exemples dont la bonne classe est dans les k meilleures prédictions."""
     k = min(k, logits.shape[1])
     top = logits.topk(k, dim=1).indices
     return (top == cibles[:, None]).any(dim=1).float().mean().item()
@@ -53,6 +55,7 @@ def _device() -> torch.device:
 
 
 def entrainer(train: list[Exemple], vocabulaire: Vocabulaire, r: Reglages) -> ModeleGRU:
+    """Entraîne le modèle GRU sur les exemples (avec augmentation) et le renvoie."""
     if not train:
         raise ConfigurationError("Aucun exemple d'entraînement.")
     random.seed(r.graine), np.random.seed(r.graine), torch.manual_seed(r.graine)
@@ -85,6 +88,7 @@ def entrainer(train: list[Exemple], vocabulaire: Vocabulaire, r: Reglages) -> Mo
 
 @torch.no_grad()
 def evaluer(modele: ModeleGRU, test: list[Exemple]) -> dict[str, float]:
+    """Mesure les précisions top 1 et top 3 sur de vrais clips ; refuse un jeu de test vide ou synthétique."""
     if not test:
         raise ConfigurationError("Aucun exemple de test : enregistre des signeurs à part (--signeurs-test) ou utilise --test-par-mot.")
     if any(e.synthetique for e in test):
@@ -125,6 +129,7 @@ def validation_croisee(exemples: list[Exemple], vocabulaire: Vocabulaire, r: Reg
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée de l'entraînement : séparation test, validation croisée, sauvegarde du modèle et des mesures."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--points", type=Path, default=Path("data/points"))
     p.add_argument("--vocabulaire", type=Path, default=Path("config/vocabulaire.json"))

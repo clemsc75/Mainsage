@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Clip:
+    """Vidéo à traiter : signe, chemin, origine (jeu public ou enregistrement maison) et signeur."""
     signe: str
     chemin: Path
     origine: str  # "parlr" (jeu public, démonstration) ou "maison" (enregistrements)
@@ -35,6 +36,7 @@ class Clip:
 
 
 def lister_parlr(racine: Path | str, vocabulaire: Vocabulaire) -> list[Clip]:
+    """Liste les clips du jeu public PARLR qui font partie du vocabulaire."""
     racine = Path(racine)
     entrees = json.loads((racine / "vocabulaire.json").read_text(encoding="utf-8"))
     clips = []
@@ -96,6 +98,7 @@ def extraire_lot(clips: list[Clip], sortie: Path | str, extracteur: Extracteur) 
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée : extrait les points clés MediaPipe des vidéos (jeu public et enregistrements) vers un dossier de points clés."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--parlr", type=Path, help="dossier du dépôt parlr/lsf-data cloné")
     p.add_argument("--enregistrements", type=Path, help="dossier de l'outil d'enregistrement")

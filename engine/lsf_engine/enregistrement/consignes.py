@@ -8,6 +8,7 @@ from ..errors import ConfigurationError
 
 @dataclass(frozen=True)
 class Consigne:
+    """Façon de signer à demander au signeur : code stable (stocké) et texte affiché."""
     code: str  # stocké dans meta.jsonl, stable
     texte: str  # affiché au signeur, « {signe} » est remplacé par le mot
 

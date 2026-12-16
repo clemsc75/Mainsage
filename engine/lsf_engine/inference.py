@@ -20,11 +20,13 @@ NB_ALTERNATIVES = 3
 
 
 class Proposition(BaseModel):
+    """Un signe proposé avec sa probabilité."""
     label: str
     p: float = Field(ge=0.0, le=1.0)
 
 
 class MessageMoteur(BaseModel):
+    """Message JSON envoyé au backend : session, horodatages, images de début et de fin, signe retenu et alternatives."""
     session_id: str
     timestamp: str
     frame_timestamp: str | None = None  # horodatage de l'image où le signe se termine (synchro vidéo)
@@ -37,11 +39,13 @@ class MessageMoteur(BaseModel):
 
 @dataclass(frozen=True)
 class Resultat:
+    """Résultat d'une reconnaissance : meilleur signe et alternatives."""
     top: Proposition
     alternatives: list[Proposition]
 
 
 class Reconnaisseur:
+    """Applique le modèle GRU à un segment de points clés et renvoie le signe le plus probable avec ses alternatives."""
     def __init__(self, modele: torch.nn.Module, vocabulaire: Vocabulaire, longueur: int, version: str, seuil: float = 0.5):
         if len(vocabulaire) < NB_ALTERNATIVES + 1:
             raise ConfigurationError(
@@ -72,6 +76,7 @@ def construire_message(
     resultat: Resultat, session_id: str, premiere_image: int, derniere_image: int, version: str,
     horodatage_image: float | None = None,
 ) -> MessageMoteur:
+    """Assemble le message JSON du moteur à partir d'un résultat et des numéros d'images."""
     maintenant = _iso(datetime.now(timezone.utc))
     return MessageMoteur(
         session_id=session_id,
