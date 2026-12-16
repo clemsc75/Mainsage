@@ -18,13 +18,15 @@ from .ptz import PtzController
 
 log = logging.getLogger(__name__)
 
+VUES_AU_BORD_MINI = 2  # vu au bord avant et après une impulsion : il sort vraiment, ce n'est pas un signeur recentré puis perdu
+LARGEUR_TROP_PROCHE = 0.8  # une boîte aussi large remplit l'image : trop proche, elle touche les deux bords sans sortir
 MARGE_BORD = 0.03  # part de l'image : une boîte qui touche ce bord est en train de sortir du champ
 
 
 class PtzTracker:
     def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True,
                  tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 1.3,
-                 search_pulses: int = 0, clock: Callable[[], float] = time.monotonic):
+                 search_pulses: int = 0, startup_grace_s: float = 0.0, clock: Callable[[], float] = time.monotonic):
         """pulse_s=None : commande continue à chaque image (sans impulsion ni attente)."""
         self._ptz = ptz
         self._pid_pan = Pid(pan)
@@ -39,21 +41,30 @@ class PtzTracker:
         self._max_recherches = search_pulses
         self._recherches = 0
         self._sortie: tuple[float, float] | None = None  # (pan, tilt) vers le bord par lequel le signeur est sorti
+        self._vues_au_bord = 0  # images fraîches consécutives où le signeur touche un bord
+        self._grace, self._debut = startup_grace_s, None  # la grâce court dès la première image (le modèle met du temps à charger)
 
     def track(self, person: Box | None, frame_w: int, frame_h: int, dt: float) -> None:
         if not self.enabled:
             return
+        now = self._clock()
+        if self._debut is None:
+            self._debut = now
+        if now - self._debut < self._grace:
+            return  # le détecteur n'est pas stabilisé : ni suivi ni recherche
+        if self._pulse is not None and self._en_mouvement and now >= self._fin_impulsion:
+            self.halt()
         if person is None:
             self._chercher()
             return
+        if person.maintenue and self._pulse is not None:
+            return  # boîte gardée par le lissage : elle date d'avant le mouvement, on n'agit pas dessus
+        if self._pulse is not None and now < self._pret_a:
+            return  # on laisse l'image rattraper le mouvement : elle montre encore la scène d'avant
         self._recherches = 0
         self._sortie = self._bord(person, frame_w, frame_h)
-        now = self._clock()
+        self._vues_au_bord = self._vues_au_bord + 1 if self._sortie else 0
         if self._pulse is not None:
-            if self._en_mouvement and now >= self._fin_impulsion:
-                self.halt()
-            if now < self._pret_a:
-                return  # on laisse l'image rattraper le mouvement
             if self._derniere_decision is not None:
                 dt = max(now - self._derniere_decision, dt)
             self._derniere_decision = now
@@ -75,14 +86,15 @@ class PtzTracker:
     def _bord(self, person: Box, frame_w: int, frame_h: int) -> tuple[float, float] | None:
         """Direction du bord touché par le signeur : s'il disparaît ensuite, c'est probablement par là qu'il est sorti
         (debout vite, la tête sort par le haut et MediaPipe ne voit plus personne pendant plusieurs secondes)."""
-        pan = -self._limites[0] if person.x <= MARGE_BORD * frame_w else \
+        pan = 0.0 if person.w >= LARGEUR_TROP_PROCHE * frame_w else \
+            -self._limites[0] if person.x <= MARGE_BORD * frame_w else \
             self._limites[0] if person.x + person.w >= (1 - MARGE_BORD) * frame_w else 0.0
         tilt = self._limites[1] if self.tilt_enabled and person.y <= MARGE_BORD * frame_h else 0.0
         return (pan, tilt) if (pan or tilt) else None
 
     def _chercher(self) -> None:
         """Signeur perdu : quelques impulsions vers le bord par lequel il est sorti, puis arrêt."""
-        if self._sortie is None or self._recherches >= self._max_recherches or self._pulse is None:
+        if self._sortie is None or self._vues_au_bord < VUES_AU_BORD_MINI or self._recherches >= self._max_recherches or self._pulse is None:
             self.halt()
             return
         now = self._clock()

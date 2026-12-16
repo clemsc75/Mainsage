@@ -119,3 +119,17 @@ def test_home_se_rabat_sur_un_deplacement_absolu_au_centre():
     OnvifPtzController(appels, "/p", "P").home()
     assert appels.liste[0][2] == "AbsoluteMove"
     assert 'x="0" y="0"' in appels.liste[0][3]
+
+
+def test_connecter_avec_camera_injoignable_leve_une_ptz_error_des_la_synchronisation_de_l_horloge():
+    """Connexion refusée sur le port 8899 : l'erreur réseau d'ONVIF devient une PtzError, pas un plantage."""
+    from acquisition.onvif_ptz import connecter
+
+    onvif = charger_client_onvif()
+
+    class Injoignable(_FauxClient):
+        def synchroniser_horloge(self):
+            raise onvif.ErreurReseau("caméra injoignable sur 10.42.0.59:8899")
+
+    with pytest.raises(PtzError, match="injoignable"):
+        connecter("10.42.0.59", 8899, "u", "p", client=Injoignable(onvif))
