@@ -1,0 +1,24 @@
+# Surcharge facultative, Linux uniquement : MediaMTX en réseau hôte.
+# Pourquoi : le pare-feu du point d'accès Wansview (tools/wansview-hotspot) bloque tout trafic transféré vers le
+# Wi-Fi, donc un conteneur en réseau « bridge » ne joint pas la caméra. Un processus en réseau hôte sort par le
+# PC lui-même (chaîne output, non filtrée), comme n'importe quel programme local.
+#
+# Lancement : docker compose -f compose.yaml -f compose.hote.yaml up --build
+# Sous Docker Desktop (Windows) ne pas l'utiliser : le réseau bridge joint déjà la caméra, voir docker/README.md.
+services:
+  mediamtx:
+    network_mode: host
+    ports: !reset []   # incompatible avec network_mode: host ; les ports sont ceux de MediaMTX (8554, 8889, 8189)
+    environment:
+      MTX_RTSP_TRANSPORTS: tcp   # la caméra n'est garantie qu'en RTSP/TCP
+      MTX_PATHS_CAM_RTSPTRANSPORT: tcp
+      MTX_RTMP: "no"
+      MTX_HLS: "no"
+      MTX_SRT: "no"
+      MTX_APIADDRESS: 127.0.0.1:9997   # API réservée au PC
+
+  # Les autres blocs, restés en bridge, joignent MediaMTX par la passerelle de l'hôte.
+  acquisition:
+    extra_hosts: ["mediamtx:host-gateway"]
+  backend:
+    extra_hosts: ["mediamtx:host-gateway"]
