@@ -40,10 +40,13 @@
     //);
 //});
 
+//Adresses de l'API et du WebSocket (hôte qui sert la page, voir utils.js)
+const URLS = construireUrls(window.location);
+
 //Connexion à L'API
 
 function recupererEtatServeur() {
-    return fetch("http://localhost:8000/api/status")
+    return fetch(URLS.api + "/api/status")
 
     .then(function(reponse) {
         return reponse.json();
@@ -66,84 +69,81 @@ function recupererEtatServeur() {
 }
 const promesseEtat = recupererEtatServeur();
 
-//Connexion Websocket
+//Connexion Websocket (avec reconnexion automatique)
 
-const socket = new WebSocket("ws://localhost:8000/ws");
-socket.onopen = function() {
-    console.log("WebSocket connecté !")
-};
+let essaiReconnexion = 0;
 
-socket.onmessage = function(event) {
-    const message = JSON.parse(event.data);
-    console.log("Message reçu :", message);
-    const donnees = message.data;
+function traiterTraduction(donnees) {
+    const traduction = lireTraduction(donnees);
 
-    if (message.type === "translation") {
-        const mot = donnees.top.label;
-        const probabilite = donnees.top.p;
+    document.getElementById("mot-reconnu").textContent = traduction.texte;
+    document.getElementById("probabilite").textContent = traduction.probabilite === null
+        ? "Probabilité : -- %"
+        : "Probabilité : " + (traduction.probabilite * 100).toFixed(0) + " %";
 
-        document.getElementById("mot-reconnu").textContent = donnees.recognized === false ? "Signe non reconnu" : mot;
-        document.getElementById("probabilite").textContent = "Probabilité : " + (probabilite * 100).toFixed(0) + " %";
-        const listeAlternatives = document.getElementById("liste-alternatives");
-        listeAlternatives.innerHTML = "";
-        donnees.alternatives.forEach(function(proposition) {
-            let mot;
-            let probabilite;
+    const listeAlternatives = document.getElementById("liste-alternatives");
+    listeAlternatives.innerHTML = "";
+    traduction.alternatives.forEach(function(proposition) {
+        const element = document.createElement("li");
+        element.textContent = proposition[0] + " (" + (proposition[1] * 100).toFixed(0) + " %)";
+        listeAlternatives.appendChild(element);
+    });
 
-            if (Array.isArray(proposition)) {
-                mot = proposition[0];
-                probabilite = proposition[1];
-            }
-            else {
-                mot = proposition.label;
-                probabilite = proposition.p;
-            }
+    const historique = document.getElementById("liste-traductions");
+    if (historique.children.length === 1 && historique.children[0].textContent.includes("Aucune traduction")) {
+        historique.innerHTML = "";
+    }
+    const nouvelElement = document.createElement("li");
+    nouvelElement.textContent = traduction.texte + (traduction.probabilite === null
+        ? ""
+        : " (" + (traduction.probabilite * 100).toFixed(0) + " %)");
+    historique.appendChild(nouvelElement);
+    while (historique.children.length > 10) {
+        historique.removeChild(historique.firstElementChild);
+    }
+}
 
-            if (typeof mot !== "string" || typeof probabilite !== "number") {
-                console.warn("Alternative invalide :", proposition);
-                return;
-            }
-            
-            const element = document.createElement("li");
-            element.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
-            listeAlternatives.appendChild(element);
-        });
+function ouvrirWebSocket() {
+    const socket = new WebSocket(URLS.ws);
 
-        const historique = document.getElementById("liste-traductions");
+    socket.onopen = function() {
+        console.log("WebSocket connecté !");
+        essaiReconnexion = 0;
+    };
 
-        if (historique.children.length === 1 && historique.children[0].textContent.includes("Aucune traduction")) {
-            historique.innerHTML = "";
+    socket.onmessage = function(event) {
+        const message = JSON.parse(event.data);
+        console.log("Message reçu :", message);
+        const donnees = message.data;
+
+        if (message.type === "translation") {
+            traiterTraduction(donnees);
         }
 
-        const nouvelElement = document.createElement("li");
-        nouvelElement.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
-        
-        historique.appendChild(nouvelElement);
-        while (historique.children.length > 10) {
-            historique.removeChild(historique.firstElementChild);
+        if (message.type === "correction") {
+            document.getElementById("mot-reconnu").textContent = donnees.sentence;
+            document.getElementById("probabilite").textContent = "Traduction corrigée";
         }
-    }
 
-    if (message.type === "correction") {
-        document.getElementById("mot-reconnu").textContent = donnees.sentence;
-        document.getElementById("probabilite").textContent = "Traduction corrigée";
-    }
+        if (message.type === "sentence_final") {
+            document.getElementById("mot-reconnu").textContent = donnees.sentence;
+            document.getElementById("probabilite").textContent = "Phrase finale";
+            console.log("Phrase finale :", donnees.sentence);
+        }
+    };
 
-    if (message.type === "sentence_final") {
-        document.getElementById("mot-reconnu").textContent = donnees.sentence;
-        document.getElementById("probabilite").textContent = "Phrase finale";
-        console.log("Phrase finale :", donnees.sentence);
-    }
+    socket.onerror = function(erreur) {
+        console.log("Erreur WebSocket :", erreur);
+    };
 
-};
-
-socket.onerror = function(erreur) {
-    console.log("Erreur WebSocket :", erreur);
-};
-
-socket.onclose = function() {
-    console.log("WebSocket déconncté.");
-};
+    socket.onclose = function() {
+        const delai = delaiReconnexion(essaiReconnexion);
+        essaiReconnexion += 1;
+        console.log("WebSocket déconnecté, nouvelle tentative dans " + delai + " ms.");
+        setTimeout(ouvrirWebSocket, delai);
+    };
+}
+ouvrirWebSocket();
 
 //Connexion au flux video WebRTC
 
