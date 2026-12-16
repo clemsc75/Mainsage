@@ -8,7 +8,7 @@ import threading
 
 from .config import Settings
 from .detector import HogPersonDetector, PoseDetector
-from .errors import AcquisitionError
+from .errors import AcquisitionError, PtzError
 from .pipeline import Pipeline
 from .ptz import FakePtzController
 from .selection import FrameSelector
@@ -37,8 +37,12 @@ def _ptz(reglages: Settings, source):
     if not source.supports_ptz or not reglages.onvif_host:
         return FakePtzController(), False
     from .onvif_ptz import connecter
-    return connecter(reglages.onvif_host, reglages.onvif_port,
-                     reglages.onvif_user or "", reglages.onvif_password or ""), True
+    try:
+        return connecter(reglages.onvif_host, reglages.onvif_port,
+                         reglages.onvif_user or "", reglages.onvif_password or ""), True
+    except PtzError as exc:
+        log.warning("ONVIF indisponible, l'acquisition continue sans pan/tilt : %s", exc)
+        return FakePtzController(), False
 
 
 def main(argv=None, env=None) -> int:
@@ -53,7 +57,8 @@ def main(argv=None, env=None) -> int:
             selector=FrameSelector(reglages.diff_threshold),
             sender=ZmqSender(reglages.zmq_endpoint, quality=reglages.jpeg_quality),
             tracker=PtzTracker(ptz, reglages.pid_pan, reglages.pid_tilt, enabled=actif, tilt_enabled=reglages.tilt_enabled,
-                               pulse_s=reglages.ptz_pulse, settle_s=reglages.ptz_settle, search_pulses=reglages.search_pulses),
+                               pulse_s=reglages.ptz_pulse, settle_s=reglages.ptz_settle, search_pulses=reglages.search_pulses,
+                               startup_grace_s=reglages.startup_grace),
             blur_threshold=reglages.blur_threshold,
             smoother=BoxSmoother(reglages.smoothing_alpha, reglages.hold_frames),
         )
