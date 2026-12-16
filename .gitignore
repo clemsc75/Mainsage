@@ -17,6 +17,12 @@ dist/
 audits/
 .claude/
 
+# Moteur : données personnelles et jeux de données (jamais commités)
+engine/data/
+engine/runs/
+*.npz
+.coverage
+
 # Vidéos d'essai (données personnelles : jamais dans le dépôt)
 *.avi
 *.mp4
