@@ -28,6 +28,33 @@ def test_rien_detecte_est_au_repos():
     assert not mains_actives(np.zeros(DIM_IMAGE, np.float32))
 
 
+RATIO_PORTRAIT = 608 / 1080  # largeur / hauteur du cadre 9:16 de l'acquisition
+
+
+def image_portrait(y_poignets: float) -> np.ndarray:
+    """Valeurs relevées sur le matériel réel : épaules y=0,28 et largeur 0,62 (fractions de la largeur)."""
+    v = np.zeros(DIM_IMAGE, np.float32)
+    for i, x in ((11, 0.80), (12, 0.18)):
+        v[i * 4 : i * 4 + 4] = (x, 0.281, 0.0, 1.0)
+    for i in (15, 16):
+        v[i * 4 : i * 4 + 4] = (0.5, y_poignets, 0.0, 1.0)
+    return v
+
+
+def test_cadre_portrait_mains_baissees_au_repos():
+    """Poignets à y=0,78 : la limite doit être à 0,70 (et non 1,03) une fois la largeur ramenée en hauteur."""
+    assert not mains_actives(image_portrait(0.78), ratio=RATIO_PORTRAIT)
+
+
+def test_cadre_portrait_mains_levees_actives():
+    assert mains_actives(image_portrait(0.45), ratio=RATIO_PORTRAIT)
+
+
+def test_sans_ratio_le_comportement_historique_est_conserve():
+    """Les points enregistrés sans taille d'image (ratio 1) gardent la règle d'origine."""
+    assert mains_actives(image_portrait(0.78))
+
+
 def flux(pattern):
     """'..XXXX..' -> images : X = mains levées, . = repos."""
     return [image(0.35 if c == "X" else 0.9) for c in pattern]
@@ -79,5 +106,5 @@ def test_en_geste_indique_le_signeur_actif():
 
 def test_reglages_par_defaut_adaptes_a_15_images_par_seconde():
     seg = Segmenteur()
-    assert seg.longueur_min == 15  # moins d'une seconde de geste : ignoré
+    assert seg.longueur_min == 8   # un « merci » rapide dure 10 à 20 images : ne pas l'ignorer
     assert seg.images_fin == 5     # ~0,33 s au repos suffit à clore un signe

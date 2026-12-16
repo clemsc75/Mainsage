@@ -93,3 +93,18 @@ def test_un_echec_d_envoi_au_backend_n_arrete_pas_le_moteur(capsys):
     (msg,) = jouer(moteur(scenario), len(scenario))
     _Sortie(Refus()).emettre(msg)  # ne lève pas
     assert '"top"' in capsys.readouterr().out
+
+
+def test_le_cadre_portrait_ne_garde_pas_un_geste_ouvert_mains_baissees():
+    """Cadre 608x1080, poignets à y=0,78 : au repos. Avant correction, la limite tombait sous l'image."""
+    from tests.test_segmentation import image_portrait
+
+    class Fixe:
+        def points(self, image_bgr):
+            return image_portrait(0.78)
+
+    reco = Reconnaisseur(ModeleFixe([5.0, 3.0, 2.0, 1.0, 0.0]), VOCAB, 16, "0.3.0", seuil=0.5)
+    m = Moteur(Fixe(), reco, session_id="t", publieur=PublieurDebug(None))
+    for k in range(10):
+        m.traiter_image(k, np.zeros((1080, 608, 3), np.uint8))
+    assert not m.segmenteur.en_geste

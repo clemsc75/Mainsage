@@ -21,8 +21,14 @@ class Segment:
     points: np.ndarray  # (images, DIM_IMAGE)
 
 
-def mains_actives(image: np.ndarray, marge: float = 1.2) -> bool:
-    """Vrai si un poignet est levé : y (vers le bas) < y des épaules + marge x largeur d'épaules."""
+def mains_actives(image: np.ndarray, marge: float = 1.2, ratio: float = 1.0) -> bool:
+    """Vrai si un poignet est levé : y (vers le bas) < y des épaules + marge x largeur d'épaules.
+
+    Les points MediaPipe sont des fractions de la largeur (x) et de la hauteur (y) de l'image : la largeur des
+    épaules est donc ramenée en fraction de la hauteur en la multipliant par `ratio` = largeur / hauteur de
+    l'image. Sans cela, dans un cadre portrait 9:16 (ratio 0,56) la limite tombait 1,8 fois trop bas, sous
+    l'image, et des poignets baissés restaient « levés ». `ratio` = 1 garde la règle d'origine.
+    """
 
     def pose(i):
         return image[i * 4 : i * 4 + 4]
@@ -30,7 +36,7 @@ def mains_actives(image: np.ndarray, marge: float = 1.2) -> bool:
     g, d = pose(EPAULE_G), pose(EPAULE_D)
     if g[3] < VISIBILITE_MIN or d[3] < VISIBILITE_MIN:
         return False
-    largeur = abs(g[0] - d[0])
+    largeur = abs(g[0] - d[0]) * ratio
     if largeur < 1e-6:
         return False
     limite = (g[1] + d[1]) / 2 + marge * largeur
@@ -38,7 +44,7 @@ def mains_actives(image: np.ndarray, marge: float = 1.2) -> bool:
 
 
 class Segmenteur:
-    def __init__(self, images_debut: int = 3, images_fin: int = 5, longueur_min: int = 15) -> None:
+    def __init__(self, images_debut: int = 3, images_fin: int = 5, longueur_min: int = 8) -> None:
         self.images_debut, self.images_fin, self.longueur_min = images_debut, images_fin, longueur_min
         self._actives = 0
         self._repos = 0
@@ -49,9 +55,11 @@ class Segmenteur:
     def en_geste(self) -> bool:
         return self._geste
 
-    def pousser(self, numero: int, image: np.ndarray) -> Segment | None:
-        """Ajoute une image ; renvoie un Segment quand un geste vient de se terminer."""
-        if mains_actives(image):
+    def pousser(self, numero: int, image: np.ndarray, ratio: float = 1.0) -> Segment | None:
+        """Ajoute une image ; renvoie un Segment quand un geste vient de se terminer.
+
+        `ratio` : largeur / hauteur de l'image d'où viennent les points (voir `mains_actives`)."""
+        if mains_actives(image, ratio=ratio):
             self._actives += 1
             self._repos = 0
         else:
