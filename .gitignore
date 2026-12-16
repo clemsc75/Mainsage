@@ -28,3 +28,9 @@ backend/data/
 # Docker : modèle entraîné monté dans le conteneur du moteur
 models/
 camera.envfile
+# Moteur : données personnelles et jeux de données (jamais commités)
+engine/data/
+engine/runs/
+*.npz
+
+# Vidéos d'essai (données personnelles : jamais dans le dépôt)

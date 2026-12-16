@@ -6,7 +6,7 @@ amplitude et vitesse des gestes, échelle, position, inclinaison et bruit. Ils s
 l'ENTRAÎNEMENT. L'évaluation top 1 / top 3 se fait toujours sur de vrais enregistrements
 (voir `dataset.separer` et `entrainement.evaluer`, qui refusent le synthétique).
 
-    python -m lsf_engine.synthese --points data/points --signeurs 10 --graine 0
+    python -m lsf_engine.synthese --points data/points --signeurs 40 --graine 0
 
 Sorties dans le dossier des points : `synthetique__<signe>__synthNN_MMM.npz`, lignes du
 `manifeste.jsonl` marquées `origine: "synthetique"`, `synthetique: true`, et `meta-synthese.jsonl`
@@ -31,6 +31,7 @@ from .enregistrement.session import nom_de_dossier
 from .errors import ConfigurationError, MoteurError
 from .journal import configurer_journal
 from .keypoints import DIM_MAIN, DIM_POSE, N_MAIN, N_POSE, N_VISAGE
+from .vocabulaire import Vocabulaire
 
 log = logging.getLogger(__name__)
 
@@ -212,10 +213,12 @@ def generer(
     nb_signeurs: int,
     graine: int = 0,
     mots_miroir: set[str] | frozenset[str] = frozenset(),
+    signes: set[str] | frozenset[str] | None = None,
 ) -> int:
     """Génère `nb_signeurs` signeurs fictifs pour chaque clip réel ; renvoie le nombre de clips créés.
 
-    Remplace les clips synthétiques existants. Part uniquement de clips réels.
+    Remplace les clips synthétiques existants. Part uniquement de clips réels ; `signes` limite
+    la génération aux mots du vocabulaire (None = tous).
     """
     if nb_signeurs < 0:
         raise ConfigurationError("Le nombre de signeurs synthétiques ne peut pas être négatif.")
@@ -224,7 +227,10 @@ def generer(
     for l in lignes:
         if l.get("origine") == ORIGINE:
             (dossier / l["fichier"]).unlink(missing_ok=True)
-    reels = sorted((l for l in lignes if l.get("origine") != ORIGINE), key=lambda l: (l["signe"], l["fichier"]))
+    reels = sorted(
+        (l for l in lignes if l.get("origine") != ORIGINE and (signes is None or l["signe"] in signes)),
+        key=lambda l: (l["signe"], l["fichier"]),
+    )
     synth, metas = [], []
     for k in range(1, nb_signeurs + 1):
         code = f"{PREFIXE_SIGNEUR}{k:02d}"
@@ -259,13 +265,16 @@ def generer(
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--points", type=Path, default=Path("data/points"))
-    p.add_argument("--signeurs", type=int, default=10, help="nombre de signeurs synthétiques par mot (0 = tout supprimer)")
+    p.add_argument("--signeurs", type=int, default=40, help="nombre de signeurs synthétiques par mot (0 = tout supprimer)")
     p.add_argument("--graine", type=int, default=0)
+    p.add_argument("--vocabulaire", type=Path, default=Path("config/vocabulaire.json"),
+                   help="limite la génération aux mots du vocabulaire (ignoré si le fichier n'existe pas)")
     p.add_argument("--miroir-mots", nargs="*", default=[], help="mots pour lesquels un signeur gaucher est créé (prudence LSF)")
     args = p.parse_args(argv)
     configurer_journal("synthese")
     try:
-        n = generer(args.points, args.signeurs, args.graine, set(args.miroir_mots))
+        signes = set(Vocabulaire.depuis_fichier(args.vocabulaire).signes) if args.vocabulaire.exists() else None
+        n = generer(args.points, args.signeurs, args.graine, set(args.miroir_mots), signes)
     except MoteurError as e:
         log.error("%s", e)
         return 1

@@ -96,23 +96,66 @@ def evaluer(modele: ModeleGRU, test: list[Exemple]) -> dict[str, float]:
     return {"top1": precision_topk(logits, y, 1), "top3": precision_topk(logits, y, 3), "n": len(test)}
 
 
+def validation_croisee(exemples: list[Exemple], vocabulaire: Vocabulaire, r: Reglages) -> dict:
+    """Un signeur réel mis de côté à tour de rôle : entraînement sur les autres (réels + synthétiques
+    qui n'en dérivent pas), test sur ses seuls vrais clips.
+
+    Le score honnête est celui d'un signeur inconnu ; avec peu de signeurs il reste très incertain.
+    """
+    reels = sorted({e.signeur for e in exemples if not e.synthetique})
+    if len(reels) < 2:
+        raise ConfigurationError("La validation croisée demande au moins deux vrais signeurs.")
+    folds = []
+    for signeur in reels:
+        train, test = separer(exemples, {signeur})
+        log.info("Pli « %s mis de côté » : %d exemples d'entraînement, %d vrais clips de test", signeur, len(train), len(test))
+        mesures = evaluer(entrainer(train, vocabulaire, r), test)
+        n_synth = sum(e.synthetique for e in train)
+        folds.append({"signeur": signeur, **mesures, "train_reel": len(train) - n_synth, "train_synthetique": n_synth})
+    n = sum(f["n"] for f in folds)
+    return {
+        "folds": folds,
+        "n": n,
+        "top1_global": sum(f["top1"] * f["n"] for f in folds) / n,
+        "top3_global": sum(f["top3"] * f["n"] for f in folds) / n,
+        "top1_moyen": sum(f["top1"] for f in folds) / len(folds),
+        "top3_moyen": sum(f["top3"] for f in folds) / len(folds),
+        "test_reel_uniquement": True,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--points", type=Path, default=Path("data/points"))
     p.add_argument("--vocabulaire", type=Path, default=Path("config/vocabulaire.json"))
     p.add_argument("--signeurs-test", nargs="*", default=[], help="codes des signeurs réservés au test")
     p.add_argument("--test-par-mot", type=int, default=0, help="réserve les K derniers vrais clips de chaque signe au test")
+    p.add_argument("--validation-croisee", action="store_true",
+                   help="teste chaque vrai signeur à tour de rôle (entraîné sur les autres), puis entraîne le modèle final sur tout")
     p.add_argument("--sans-synthetique", action="store_true", help="ignore les signeurs synthétiques")
     p.add_argument("--sortie", type=Path, default=Path("models/lsf-0.3.0.pt"))
     p.add_argument("--epoques", type=int, default=Reglages.epoques)
+    p.add_argument("--multiplicateur", type=int, default=Reglages.multiplicateur_augmentation,
+                   help="copies augmentées de chaque exemple par époque (à baisser quand il y a beaucoup de synthétique)")
     args = p.parse_args(argv)
     configurer_journal("entrainement")
     try:
-        r = Reglages(epoques=args.epoques)
+        r = Reglages(epoques=args.epoques, multiplicateur_augmentation=args.multiplicateur)
         vocab = Vocabulaire.depuis_fichier(args.vocabulaire)
         exemples = charger_exemples(args.points, vocab, r.longueur)
         if args.sans_synthetique:
             exemples = [e for e in exemples if not e.synthetique]
+        if args.validation_croisee:
+            res = validation_croisee(exemples, vocab, r)
+            for f in res["folds"]:
+                log.info("Signeur %s mis de côté : top1 %.1f %%, top3 %.1f %% (%d vrais clips)", f["signeur"], 100 * f["top1"], 100 * f["top3"], f["n"])
+            log.info("Global : top1 %.1f %%, top3 %.1f %% (%d vrais clips)", 100 * res["top1_global"], 100 * res["top3_global"], res["n"])
+            args.sortie.parent.mkdir(parents=True, exist_ok=True)
+            args.sortie.with_suffix(".validation-croisee.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+            modele = entrainer(exemples, vocab, r)  # modèle final : tous les signeurs, réels et synthétiques
+            sauvegarder_modele(modele, vocab, r.longueur, args.sortie, VERSION_MODELE)
+            log.info("Modèle final enregistré : %s", args.sortie)
+            return 0
         clips_test = choisir_clips_test(exemples, args.test_par_mot) if args.test_par_mot else frozenset()
         train, test = separer(exemples, set(args.signeurs_test), clips_test)
         n_synth = sum(e.synthetique for e in train)
