@@ -67,3 +67,16 @@ def test_images_amd64_pour_linux_et_windows():
     for nom, s in SERVICES.items():
         assert s["platform"] == "linux/amd64", nom
         assert s.get("network_mode") != "host", f"{nom} : network_mode host n'existe pas sous Docker Desktop"
+
+
+def test_la_surcharge_reseau_hote_ne_concerne_que_mediamtx():
+    class Chargeur(yaml.SafeLoader):
+        """Ignore la balise !reset propre à Compose."""
+
+    Chargeur.add_constructor("!reset", lambda c, n: [])
+    surcharge = yaml.load((RACINE / "compose.hote.yaml").read_text(encoding="utf-8"), Chargeur)["services"]
+    assert surcharge["mediamtx"]["network_mode"] == "host"
+    assert [n for n, s in surcharge.items() if s.get("network_mode") == "host"] == ["mediamtx"]
+    for nom in ("acquisition", "backend"):
+        assert "mediamtx:host-gateway" in surcharge[nom]["extra_hosts"], nom
+    assert not re.search(r"rtsp://[^$\s]+:[^$\s@]+@", (RACINE / "compose.hote.yaml").read_text(encoding="utf-8"))
