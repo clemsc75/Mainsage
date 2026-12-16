@@ -34,3 +34,4 @@ engine/runs/
 *.npz
 
 # Vidéos d'essai (données personnelles : jamais dans le dépôt)
+.essai/
