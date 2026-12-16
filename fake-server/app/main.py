@@ -16,6 +16,7 @@ DEFAULT_SCENARIO = Path(__file__).resolve().parent.parent / "scenarios" / "demo.
 
 
 def create_app(scenario_path=None, speed: float = 1.0, autoplay: bool = True) -> FastAPI:
+    """Crée l'application FastAPI du faux serveur (REST + WebSocket) qui rejoue un scénario de traductions."""
     state = State(
         video_url=os.getenv("MAINSAGE_VIDEO_URL", "http://localhost:8889/test"),
         whep_url=os.getenv("MAINSAGE_WHEP_URL", "http://localhost:8889/test/whep"),

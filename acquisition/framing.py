@@ -11,6 +11,7 @@ MARGE = 1.15      # marge autour de la zone du signeur
 
 @dataclass(frozen=True)
 class Box:
+    """Zone rectangulaire (x, y, largeur, hauteur en pixels) autour du signeur."""
     x: int
     y: int
     w: int

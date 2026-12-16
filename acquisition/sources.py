@@ -19,12 +19,14 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Frame:
+    """Image capturée avec son numéro et son horodatage en secondes (horloge monotone)."""
     image: np.ndarray
     index: int
     timestamp: float  # secondes, horloge monotone
 
 
 class CameraSource(ABC):
+    """Interface d'une source vidéo (caméra RTSP ou fichier)."""
     supports_ptz: bool
     live: bool  # True : un None est une coupure passagère ; False : fin du flux
 
@@ -36,6 +38,7 @@ class CameraSource(ABC):
 
 
 class FileSource(CameraSource):
+    """Source vidéo lue depuis un fichier, sans correction PTZ."""
     supports_ptz = False  # avec un fichier, la correction pan/tilt est désactivée
     live = False
 
@@ -46,6 +49,7 @@ class FileSource(CameraSource):
         self._index = 0
 
     def read(self) -> Frame | None:
+        """Lit l'image suivante du fichier ; None à la fin."""
         ok, image = self._cap.read()
         if not ok:
             return None
@@ -54,6 +58,7 @@ class FileSource(CameraSource):
         return frame
 
     def close(self) -> None:
+        """Ferme le fichier."""
         self._cap.release()
 
 
@@ -62,6 +67,7 @@ def _ouvrir_rtsp(url: str):
 
 
 class RtspSource(CameraSource):
+    """Source caméra RTSP via OpenCV, avec reconnexion automatique après une coupure."""
     supports_ptz = True
     live = True
 
@@ -79,6 +85,7 @@ class RtspSource(CameraSource):
         return f"RtspSource({p.scheme}://{p.hostname}:{p.port}{p.path})"
 
     def read(self) -> Frame | None:
+        """Lit l'image suivante ; ouvre ou rouvre le flux au besoin et renvoie None en cas de coupure."""
         if self._cap is None:
             self._cap = self._factory(self._url)
             if not self._cap.isOpened():
@@ -99,6 +106,7 @@ class RtspSource(CameraSource):
         return None
 
     def close(self) -> None:
+        """Ferme le flux RTSP."""
         if self._cap is not None:
             self._cap.release()
             self._cap = None
@@ -145,6 +153,7 @@ class FfmpegRtspSource(CameraSource):
                 "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
 
     def read(self) -> Frame | None:
+        """Lit l'image suivante en décodant le flux RTSP avec un processus ffmpeg ; None en cas de coupure."""
         if self._taille is None:
             self._taille = self._probe(self._url)
         largeur, hauteur = self._taille
@@ -165,6 +174,7 @@ class FfmpegRtspSource(CameraSource):
         return None
 
     def close(self) -> None:
+        """Arrête le processus ffmpeg."""
         if self._processus is not None:
             self._processus.kill()
             try:
