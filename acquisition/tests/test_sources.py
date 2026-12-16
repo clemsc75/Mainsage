@@ -79,3 +79,11 @@ def test_rtsp_url_avec_identifiants_n_apparait_pas_dans_la_representation():
     source = RtspSource("rtsp://user:secret@10.0.0.2:554/live/ch0",
                         capture_factory=lambda u: _FausseCapture([]), sleep=lambda s: None)
     assert "secret" not in repr(source)
+
+
+def test_rtsp_horodatage_en_temps_utc_et_non_monotone():
+    import time
+    source = RtspSource("rtsp://x", capture_factory=lambda u: _FausseCapture([True]), sleep=lambda s: None)
+    avant = time.time()
+    frame = source.read()
+    assert avant <= frame.timestamp <= time.time()

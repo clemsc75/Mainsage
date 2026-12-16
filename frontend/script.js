@@ -40,10 +40,13 @@
     //);
 //});
 
+//Adresses de l'API et du WebSocket (hôte qui sert la page, voir utils.js)
+const URLS = construireUrls(window.location);
+
 //Connexion à L'API
 
 function recupererEtatServeur() {
-    fetch("http://localhost:8000/api/status")
+    return fetch(URLS.api + "/api/status")
 
     .then(function(reponse) {
         return reponse.json();
@@ -56,89 +59,156 @@ function recupererEtatServeur() {
         document.getElementById("etat-moteur").textContent = donnees.engine_active ? "Actif" : "Inactif";
         document.getElementById("latence").textContent = donnees.latency_ms + " ms";
         document.getElementById("fps").textContent = donnees.fps_after_selection;
+        return donnees;
     })
     
     .catch(function(erreur) {
         console.log("Erreur de connexion:", erreur);
+        return null;
     });
 }
-recupererEtatServeur();
+const promesseEtat = recupererEtatServeur();
 
-//Connexion Websocket
+//Connexion Websocket (avec reconnexion automatique)
 
-const socket = new WebSocket("ws://localhost:8000/ws");
-socket.onopen = function() {
-    console.log("WebSocket connecté !")
-};
+let essaiReconnexion = 0;
 
-socket.onmessage = function(event) {
-    const message = JSON.parse(event.data);
-    console.log("Message reçu :", message);
-    const donnees = message.data;
+function traiterTraduction(donnees) {
+    const traduction = lireTraduction(donnees);
 
-    if (message.type === "translation") {
-        const mot = donnees.top.label;
-        const probabilite = donnees.top.p;
+    document.getElementById("mot-reconnu").textContent = traduction.texte;
+    document.getElementById("probabilite").textContent = traduction.probabilite === null
+        ? "Probabilité : -- %"
+        : "Probabilité : " + (traduction.probabilite * 100).toFixed(0) + " %";
 
-        document.getElementById("mot-reconnu").textContent = donnees.recognized === false ? "Signe non reconnu" : mot;
-        document.getElementById("probabilite").textContent = "Probabilité : " + (probabilite * 100).toFixed(0) + " %";
-        const listeAlternatives = document.getElementById("liste-alternatives");
-        listeAlternatives.innerHTML = "";
-        donnees.alternatives.forEach(function(proposition) {
-            let mot;
-            let probabilite;
+    const listeAlternatives = document.getElementById("liste-alternatives");
+    listeAlternatives.innerHTML = "";
+    traduction.alternatives.forEach(function(proposition) {
+        const element = document.createElement("li");
+        element.textContent = proposition[0] + " (" + (proposition[1] * 100).toFixed(0) + " %)";
+        listeAlternatives.appendChild(element);
+    });
 
-            if (Array.isArray(proposition)) {
-                mot = proposition[0];
-                probabilite = proposition[1];
+    const historique = document.getElementById("liste-traductions");
+    if (historique.children.length === 1 && historique.children[0].textContent.includes("Aucune traduction")) {
+        historique.innerHTML = "";
+    }
+    const nouvelElement = document.createElement("li");
+    nouvelElement.textContent = traduction.texte + (traduction.probabilite === null
+        ? ""
+        : " (" + (traduction.probabilite * 100).toFixed(0) + " %)");
+    historique.appendChild(nouvelElement);
+    while (historique.children.length > 10) {
+        historique.removeChild(historique.firstElementChild);
+    }
+}
+
+function ouvrirWebSocket() {
+    const socket = new WebSocket(URLS.ws);
+
+    socket.onopen = function() {
+        console.log("WebSocket connecté !");
+        essaiReconnexion = 0;
+    };
+
+    socket.onmessage = function(event) {
+        const message = JSON.parse(event.data);
+        console.log("Message reçu :", message);
+        const donnees = message.data;
+
+        if (message.type === "translation") {
+            traiterTraduction(donnees);
+        }
+
+        if (message.type === "correction") {
+            document.getElementById("mot-reconnu").textContent = donnees.sentence;
+            document.getElementById("probabilite").textContent = "Traduction corrigée";
+        }
+
+        if (message.type === "sentence_final") {
+            document.getElementById("mot-reconnu").textContent = donnees.sentence;
+            document.getElementById("probabilite").textContent = "Phrase finale";
+            console.log("Phrase finale :", donnees.sentence);
+        }
+    };
+
+    socket.onerror = function(erreur) {
+        console.log("Erreur WebSocket :", erreur);
+    };
+
+    socket.onclose = function() {
+        const delai = delaiReconnexion(essaiReconnexion);
+        essaiReconnexion += 1;
+        console.log("WebSocket déconnecté, nouvelle tentative dans " + delai + " ms.");
+        setTimeout(ouvrirWebSocket, delai);
+    };
+}
+ouvrirWebSocket();
+
+//Connexion au flux video WebRTC
+
+const video = document.getElementById("video");
+const videoMessage = document.getElementById("video-message");
+//Adresse de repli si /api/status ne donne pas whep_url (flux "cam" de la pile Docker)
+const URL_WHEP_DEFAUT = "http://localhost:8889/cam/whep";
+let connexionVideo = null;
+async function connecterFluxVideo(urlWhep) {
+    try {
+        videoMessage.textContent = "Connexion à la caméra...";
+        connexionVideo = new RTCPeerConnection();
+        connexionVideo.addTransceiver("video", {
+            direction: "recvonly"
+        });
+        connexionVideo.ontrack = function(event) {
+            video.srcObject = event.streams[0];
+            videoMessage.textContent = "Flux vidéo connecté !";
+            video.play().catch(function(erreur) {
+                console.error("Erreur de lecture vidéo :", erreur);
+            });
+        };
+
+        const offre = await connexionVideo.createOffer();
+        await connexionVideo.setLocalDescription(offre);
+
+        await new Promise(function(resolve) {
+            if (connexionVideo.iceGatheringState === "complete") {
+                resolve();
             }
             else {
-                mot = proposition.label;
-                probabilite = proposition.p;
+                connexionVideo.onicegatheringstatechange = function() {
+                    if (connexionVideo.iceGatheringState === "complete") {
+                        resolve();
+                    }
+                };
             }
-
-            if (typeof mot !== "string" || typeof probabilite !== "number") {
-                console.warn("Alternative invalide :", proposition);
-                return;
-            }
-            
-            const element = document.createElement("li");
-            element.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
-            listeAlternatives.appendChild(element);
         });
 
-        const historique = document.getElementById("liste-traductions");
+        const reponse = await fetch(urlWhep || URL_WHEP_DEFAUT, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/sdp"
+            },
+            body: connexionVideo.localDescription.sdp
+        });
 
-        if (historique.children.length === 1 && historique.children[0].textContent.includes("Aucune traduction")) {
-            historique.innerHTML = "";
+        if (!reponse.ok) {
+            throw new Error("Erreur MediaMTX : " + reponse.status);
         }
-
-        const nouvelElement = document.createElement("li");
-        nouvelElement.textContent = mot + " (" + (probabilite * 100).toFixed(0) + " %)";
         
-        historique.appendChild(nouvelElement);
-        while (historique.children.length > 10) {
-            historique.removeChild(historique.firstElementChild);
-        }
+        const sdpReponse = await reponse.text();
+        await connexionVideo.setRemoteDescription({
+            type: "answer",
+            sdp: sdpReponse
+        });
+        console.log("Connexion WebRTC établie !");
     }
-
-    if (message.type === "correction") {
-        document.getElementById("mot-reconnu").textContent = donnees.sentence;
-        document.getElementById("probabilite").textContent = "Traduction corrigée";
+    catch (erreur) {
+        console.error("Erreur du flux vidéo :", erreur);
+        videoMessage.textContent = "Impossible de recevoir le flux vidéo.";
     }
+}
 
-    if (message.type === "sentence_final") {
-        document.getElementById("mot-reconnu").textContent = donnees.sentence;
-        document.getElementById("probabilite").textContent = "Phrase finale";
-        console.log("Phrase finale :", donnees.sentence);
-    }
-
-};
-
-socket.onerror = function(erreur) {
-    console.log("Erreur WebSocket :", erreur);
-};
-
-socket.onclose = function() {
-    console.log("WebSocket déconncté.");
-};
+//Enfin, le lancement de la connexion ! =D
+promesseEtat.then(function(donnees) {
+    connecterFluxVideo(donnees && donnees.whep_url);
+});
