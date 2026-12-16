@@ -28,16 +28,12 @@ python -m pytest docker -q
 
 ## Caméra derrière le point d'accès Wansview (Linux)
 
-Le pare-feu de `tools/wansview-hotspot` bloque tout trafic transféré vers le Wi-Fi (règle `oifname "$wifi" drop` du garde) : un conteneur en réseau « bridge » ne joint pas la caméra. La surcharge `compose.hote.yaml` place seulement `mediamtx` en réseau hôte ; `acquisition` et `backend` le joignent par `host-gateway`.
+Le pare-feu de `tools/wansview-hotspot` bloque tout trafic transféré vers le Wi-Fi (règle `oifname "$wifi" drop` du garde) : un conteneur en réseau « bridge » ne joint pas la caméra, ni en RTSP ni en ONVIF (pan/tilt). La surcharge `compose.hote.yaml` place `mediamtx` et `acquisition` en réseau hôte ; `backend` et `moteur` restent en bridge. MediaMTX écoute sur la passerelle du réseau Docker (`172.28.0.1`, sous-réseau fixé par la surcharge) et le port ZeroMQ du moteur (5555) n'est publié que sur `127.0.0.1`.
+
+L'adresse de la caméra change à chaque renouvellement DHCP : ne la figez pas dans `.env`. Le script la retrouve par l'adresse matérielle, écrit `camera.envfile` (ignoré par git, identifiants jamais affichés) et lance la stack :
 
 ```bash
-docker compose -f compose.yaml -f compose.hote.yaml up --build
+CAMERA_MAC=aa:bb:cc:dd:ee:ff docker/lancer-hote.sh
 ```
 
-L'adresse de la caméra change à chaque renouvellement DHCP : ne la figez pas dans `.env`. Résolvez-la par l'adresse matérielle et passez l'URL pour cette seule commande (une variable du shell prime sur `.env`, rien n'est réécrit) :
-
-```bash
-set -a && . ./.env && set +a && IP=$(ip -4 neigh show dev wlp2s0 | awk '/lladdr f0:c8:14:87:33:65/ && !/FAILED/ {print $1; exit}') && CAMERA_RTSP_URL=$(printf '%s' "$CAMERA_RTSP_URL" | sed -E "s#@[0-9.]+:#@$IP:#") docker compose -f compose.yaml -f compose.hote.yaml up -d
-```
-
-MediaMTX écoute alors sur les interfaces du PC (RTSP 8554 sans authentification) : à réserver à un réseau de confiance. Sous Docker Desktop (Windows) la surcharge est inutile : le réseau bridge sort par l'hôte et joint la caméra sur son réseau local.
+Variables facultatives : `WIFI_IF` (interface du point d'accès, `wlp2s0` par défaut) et `SUBNET` (`10.42.0.0/24`). Sans la surcharge, `docker compose up --build` reste valable (Docker Desktop, caméra joignable en bridge).

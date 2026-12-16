@@ -9,6 +9,8 @@ RUN pip install -r acquisition/requirements.txt
 # (l'utilisateur non-root ne peut pas écrire à l'exécution et le conteneur peut être sans accès Internet).
 RUN python -c "import mediapipe as mp; mp.solutions.pose.Pose(model_complexity=0)"
 COPY acquisition/ acquisition/
+# Client ONVIF (pan/tilt) chargé par chemin depuis tools/ : sans lui l'acquisition plante dès que ACQ_ONVIF_HOST est défini.
+COPY tools/wansview-hotspot/outils/onvif-camera.py tools/wansview-hotspot/outils/onvif-camera.py
 COPY mainsage_logs/ mainsage_logs/
 RUN useradd --system --create-home --uid 10001 mainsage
 USER mainsage

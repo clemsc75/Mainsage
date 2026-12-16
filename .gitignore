@@ -23,3 +23,4 @@ audits/
 
 # Docker : modèle entraîné monté dans le conteneur du moteur
 models/
+camera.envfile

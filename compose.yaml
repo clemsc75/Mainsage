@@ -35,6 +35,7 @@ services:
       MAINSAGE_LOG_URL: http://logs:9880/logs
       ACQ_SOURCE: rtsp://mediamtx:8554/cam
       ACQ_ZMQ_ENDPOINT: tcp://moteur:5555
+      ACQ_DIFF_THRESHOLD: "0"   # garde les images immobiles : sinon le moteur attend la fin du signe
       ACQ_ONVIF_HOST: ${ACQ_ONVIF_HOST:-}
       ACQ_ONVIF_PORT: ${ACQ_ONVIF_PORT:-8899}
       ACQ_ONVIF_USER: ${ACQ_ONVIF_USER:-}
