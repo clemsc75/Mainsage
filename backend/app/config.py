@@ -6,6 +6,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class Config:
+    """Réglages du backend (base, dossier d'envoi, adresses vidéo, MediaMTX, délais)."""
     db_url: str = "sqlite:///data/mainsage.db"
     upload_dir: Path = Path("data/uploads")
     max_upload_mb: int = 500
@@ -18,6 +19,7 @@ class Config:
 
     @classmethod
     def from_env(cls) -> "Config":
+        """Construit la configuration depuis les variables d'environnement MAINSAGE_*."""
         d = cls()
         env = os.environ.get
         return cls(

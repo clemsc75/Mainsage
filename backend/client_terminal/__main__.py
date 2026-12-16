@@ -19,6 +19,7 @@ from .listener import listen
 
 
 def ws_url(base: str) -> str:
+    """Adresse WebSocket (/ws) correspondant à l'adresse HTTP du backend."""
     parts = urlsplit(base)
     scheme = "wss" if parts.scheme == "https" else "ws"
     return urlunsplit((scheme, parts.netloc, "/ws", "", ""))
@@ -33,6 +34,7 @@ def open_video(url: str, opener=webbrowser.open, enabled: bool = True) -> bool:
 
 
 def parse_args(argv=None) -> argparse.Namespace:
+    """Lit les options de la ligne de commande."""
     p = argparse.ArgumentParser(prog="client_terminal", description=__doc__.splitlines()[0])
     p.add_argument("--url", default="http://localhost:8000", help="adresse du backend")
     p.add_argument("--no-browser", action="store_true", help="n'ouvre pas la caméra dans le navigateur")
@@ -41,6 +43,7 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 
 def main(argv=None) -> int:
+    """Affiche en direct dans le terminal les traductions reçues du backend."""
     configurer_journal("client-terminal")
     args = parse_args(argv)
     color = not args.no_color and sys.stdout.isatty()

@@ -10,14 +10,17 @@ from .schemas import (NON_RECONNU, Candidate, Heartbeat, RecognitionIn, Settings
 
 
 def utc_now() -> datetime:
+    """Date et heure courantes en UTC."""
     return datetime.now(timezone.utc)
 
 
 def as_utc(value: datetime) -> datetime:
+    """Convertit une date en UTC (une date sans fuseau est supposée en UTC)."""
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 class Service:
+    """Logique métier du backend : réglages, état du système et traitement des reconnaissances."""
     def __init__(self, config: Config, repo: Repository, clock: Callable[[], datetime] = utc_now,
                  camera_probe: Callable[[], bool] | None = None):
         self.config, self.repo, self.clock = config, repo, clock
@@ -31,11 +34,13 @@ class Service:
 
     # --- réglages -----------------------------------------------------------------------------
     def update_settings(self, settings: Settings) -> Settings:
+        """Enregistre les nouveaux réglages."""
         self.settings = self.repo.save_settings(settings)
         return self.settings
 
     # --- moteur -------------------------------------------------------------------------------
     def heartbeat(self, beat: Heartbeat) -> None:
+        """Enregistre un signal de vie du moteur (et sa cadence)."""
         self._last_signal = self.clock()
         if beat.fps_after_selection is not None:
             self._fps = beat.fps_after_selection
@@ -61,11 +66,13 @@ class Service:
 
     # --- état ---------------------------------------------------------------------------------
     def engine_active(self) -> bool:
+        """Vrai si le moteur a donné signe de vie récemment."""
         if self._last_signal is None:
             return False
         return (self.clock() - self._last_signal).total_seconds() <= self.config.engine_timeout_s
 
     def status(self) -> Status:
+        """Construit l'état du système (source, caméra, moteur, latence)."""
         return Status(source=self.source, camera_connected=self.camera_probe(),
                       engine_active=self.engine_active(), latency_ms=self._latency_ms,
                       fps_after_selection=self._fps, video_url=self.config.video_url,

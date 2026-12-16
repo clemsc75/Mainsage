@@ -24,16 +24,19 @@ def _translation(row: RecognitionRow) -> Translation:
 
 
 class Repository:
+    """Accès à la base : réglages, sessions et reconnaissances."""
     def __init__(self, factory: sessionmaker[DbSession]):
         self._factory = factory
 
     # --- réglages -----------------------------------------------------------------------------
     def load_settings(self) -> Settings:
+        """Lit les réglages enregistrés (valeurs par défaut si absents)."""
         with self._factory() as db:
             row = db.get(SettingRow, SETTINGS_KEY)
             return Settings.model_validate_json(row.value) if row else Settings()
 
     def save_settings(self, settings: Settings) -> Settings:
+        """Enregistre les réglages et les renvoie."""
         with self._factory.begin() as db:
             row = db.get(SettingRow, SETTINGS_KEY)
             if row:
@@ -47,6 +50,7 @@ class Repository:
                         frame_timestamp: datetime, start_frame: int, end_frame: int, top: Candidate,
                         alternatives: list[Candidate], recognized: bool, mode: str,
                         model_version: str) -> Translation:
+        """Enregistre une reconnaissance et ses alternatives, en créant la session si besoin (une seule session ouverte à la fois)."""
         with self._factory.begin() as db:
             if db.get(SessionRow, session_id) is None:
                 for open_row in db.scalars(select(SessionRow).where(SessionRow.ended_at.is_(None))):
@@ -64,11 +68,13 @@ class Repository:
             return _translation(row)
 
     def list_sessions(self) -> list[Session]:
+        """Liste les sessions par date de début."""
         with self._factory() as db:
             rows = db.scalars(select(SessionRow).order_by(SessionRow.started_at, SessionRow.id))
             return [_session(r) for r in rows]
 
     def current_session(self) -> Session:
+        """Session la plus récente ; lève NotFoundError s'il n'y en a aucune."""
         with self._factory() as db:
             row = db.scalars(select(SessionRow).order_by(SessionRow.started_at.desc(), SessionRow.id.desc())
                              .limit(1)).first()
@@ -77,6 +83,7 @@ class Repository:
             return _session(row)
 
     def recognitions(self, session_id: str) -> list[Translation]:
+        """Reconnaissances d'une session ; lève NotFoundError si elle est inconnue."""
         with self._factory() as db:
             if db.get(SessionRow, session_id) is None:
                 raise NotFoundError("Session inconnue")

@@ -54,6 +54,7 @@ def format_event(msg: dict, now: datetime | None = None, tz: tzinfo | None = Non
 
 
 def format_status(status: dict, color: bool = True) -> str:
+    """Met en forme l'état du système sur une ligne, avec couleurs en option."""
     cam = "caméra connectée" if status["camera_connected"] else "caméra déconnectée"
     eng = "moteur actif" if status["engine_active"] else "moteur inactif"
     src = status["source"]
