@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mainsage DEBUG (non commité)</title>
+<style>
+body{background:#14161c;color:#e6e6e6;font:14px/1.4 system-ui,sans-serif;margin:0;padding:12px}
+h1{font-size:16px;margin:0 0 8px;color:#f5b041}h2{font-size:13px;margin:0 0 6px;color:#9aa5b1;text-transform:uppercase}
+.grille{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:12px;align-items:start}.carte{background:#1e222b;border-radius:8px;padding:10px;margin-bottom:12px}
+canvas{width:100%;background:#000;border-radius:6px;display:block}
+.badge{display:inline-block;padding:4px 10px;border-radius:12px;font-weight:700}.ok{background:#1e8449}.rep{background:#566573}
+table{border-collapse:collapse;width:100%}td,th{padding:3px 6px;border-bottom:1px solid #2c313c;text-align:left}th{color:#9aa5b1;font-weight:500}
+.barre{background:#2c313c;border-radius:4px;height:14px;margin:2px 0}.barre>i{display:block;height:100%;border-radius:4px;background:#3498db}
+.k{color:#9aa5b1}.v{font-weight:700}.petit{font-size:12px;color:#9aa5b1}label{font-size:12px;color:#9aa5b1}
+</style></head><body>
+<h1>Mainsage DEBUG — page locale, à ne pas commiter</h1>
+<div class="grille"><div>
+ <div class="carte"><h2>Ce que voit le moteur (portrait 9:16 qui suit le signeur)</h2><canvas id="c" width="608" height="1080"></canvas>
+  <div class="petit">Image = recadrage de l'acquisition (suit la personne), définition d'origine. <span id="fpsimg"></span>
+  <br><label><input type="checkbox" id="visage"> visage (468 points)</label> · <label><input type="checkbox" id="sq" checked> squelette</label>
+  · Cyan : limite sous laquelle les poignets comptent « au repos ».</div></div>
+ <div class="carte"><h2>30 dernières secondes (haut : poignet levé · bas : état du moteur)</h2><canvas id="h" width="640" height="90" style="aspect-ratio:640/90"></canvas></div>
+</div><div>
+ <div class="carte"><h2>État</h2>
+  <div>Moteur : <span id="geste" class="badge rep">…</span> <span class="k">poignet levé détecté :</span> <span id="actif" class="v">…</span> <span class="petit" id="raison"></span></div>
+  <div style="margin-top:6px"><span class="k">Images reçues par le moteur :</span> <span id="fps" class="v">0</span> /s &nbsp; <span class="k">dernière il y a</span> <span id="age" class="v">…</span> ms &nbsp; <span class="k">images perdues (2 s) :</span> <span id="trous" class="v">0</span> &nbsp; <span class="k">n°</span> <span id="num" class="v"></span></div>
+  <div style="margin-top:8px"><span class="k">Début de geste</span> (<span id="pd"></span> images levées) <div class="barre"><i id="bd" style="background:#27ae60"></i></div></div>
+  <div><span class="k">Fin de geste</span> (<span id="pf"></span> images au repos, soit <span id="sf"></span> s) <div class="barre"><i id="bf" style="background:#e67e22"></i></div></div>
+  <div class="petit">Le moteur ne clôt un geste que si les poignets restent sous la ligne cyan pendant ces images, puis il reconnaît. Un segment plus court que <span id="lm"></span> images est ignoré. Poignets : <span id="poignets"></span></div></div>
+ <div class="carte"><h2>Dernière reconnaissance du moteur</h2><div id="probas" class="petit">en attente…</div></div>
+ <div class="carte"><h2>Traductions reçues par le backend (latence = dernière image du geste → publication)</h2>
+  <table><thead><tr><th>Heure</th><th>Mot</th><th>Conf.</th><th>Durée</th><th>Latence</th><th>Autres</th></tr></thead><tbody id="reco"></tbody></table></div>
+</div></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),hc=document.getElementById('h'),hx=hc.getContext('2d');
+const $=id=>document.getElementById(id);
+// connexions MediaPipe : corps (épaules, coudes, poignets, buste, hanches) et main (21 points)
+const CORPS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[15,17],[15,19],[15,21],[16,18],[16,20],[16,22],[0,11],[0,12]];
+const MAIN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let limiteY=null,enCours=false,tImg=[];
+function lignes(pts,liens,col,w,seuil){x.strokeStyle=col;x.lineWidth=w;liens.forEach(([a,b])=>{const p=pts[a],q=pts[b];
+ if(!p||!q||(seuil!=null&&(p[2]<seuil||q[2]<seuil)))return; if(seuil==null&&((!p[0]&&!p[1])||(!q[0]&&!q[1])))return;
+ x.beginPath();x.moveTo(p[0]*c.width,p[1]*c.height);x.lineTo(q[0]*c.width,q[1]*c.height);x.stroke();});}
+function points(pts,col,r,seuil){x.fillStyle=col;pts.forEach(p=>{if(seuil!=null?p[2]>=seuil:(p[0]||p[1])){x.beginPath();x.arc(p[0]*c.width,p[1]*c.height,r,0,7);x.fill();}})}
+const img=new Image();
+function dessine(d){
+ if(enCours){return;}enCours=true;
+ img.onload=()=>{
+  if(c.width!==img.naturalWidth||c.height!==img.naturalHeight){c.width=img.naturalWidth;c.height=img.naturalHeight;}
+  x.drawImage(img,0,0);
+  const echelle=c.width/608;
+  if($('sq').checked){
+   lignes(d.pose,CORPS,'#f4d03f',4*echelle,0.5);
+   lignes(d.main_g,MAIN,'#2ecc71',3*echelle);lignes(d.main_d,MAIN,'#e74c3c',3*echelle);
+   // poignet du corps relié au poignet de la main détectée
+   points(d.pose,'#f4d03f',5*echelle,0.5);points(d.main_g,'#58d68d',3.5*echelle);points(d.main_d,'#ec7063',3.5*echelle);
+  }
+  if($('visage').checked){x.globalAlpha=.6;points(d.visage,'#85c1e9',1.6*echelle);x.globalAlpha=1;}
+  if(limiteY!=null){x.strokeStyle='#00e5ff';x.lineWidth=2*echelle;x.beginPath();x.moveTo(0,limiteY*c.height);x.lineTo(c.width,limiteY*c.height);x.stroke();}
+  enCours=false;};
+ img.onerror=()=>{enCours=false};
+ img.src='data:image/jpeg;base64,'+d.jpeg;
+}
+const es=new EventSource('/flux');
+es.addEventListener('image',e=>{const d=JSON.parse(e.data);const n=performance.now();tImg.push(n);tImg=tImg.filter(t=>n-t<2000);$('fpsimg').textContent='Affichage : '+(tImg.length/2).toFixed(1)+' images/s';dessine(d)});
+es.addEventListener('etat',e=>{const d=JSON.parse(e.data);
+ limiteY=d.detail?d.detail.limite_y:null;
+ const g=$('geste');g.textContent=d.en_geste?'GESTE EN COURS':'REPOS';g.className='badge '+(d.en_geste?'ok':'rep');
+ $('actif').textContent=d.actif==null?'—':(d.actif?'oui':'non');$('raison').textContent=d.raison&&d.raison!=='ok'?'('+d.raison+')':'';
+ $('fps').textContent=d.fps;$('age').textContent=d.age_ms==null?'aucune image':d.age_ms;$('trous').textContent=d.trous_2s;$('num').textContent=d.numero??'';
+ const p=d.params;$('pd').textContent=p.debut;$('pf').textContent=p.fin;$('sf').textContent=(p.fin/15).toFixed(2);$('lm').textContent=p.longueur_min;
+ $('bd').style.width=Math.min(100,d.actives/p.debut*100)+'%';$('bf').style.width=Math.min(100,d.repos/p.fin*100)+'%';
+ $('poignets').textContent=d.detail?Object.entries(d.detail.poignets).map(([n,v])=>n+' y='+v[1]+(v[0]?' (levé)':' (bas)')+' vis='+v[2]).join(' · ')+' · limite y='+d.detail.limite_y:'';
+ $('probas').innerHTML=(d.probas||[]).map(([l,q])=>`<div>${l} ${(q*100).toFixed(0)} %<div class="barre"><i style="width:${q*100}%"></i></div></div>`).join('')||'en attente…';
+ $('reco').innerHTML=(d.reco||[]).slice().reverse().map(r=>r.erreur?`<tr><td colspan=6 class="k">backend : ${r.erreur}</td></tr>`:`<tr><td>${new Date(r.t*1000).toLocaleTimeString()}</td><td><b>${r.label}</b></td><td>${(r.p*100).toFixed(0)} %</td><td>${r.images} im (${(r.images/15).toFixed(1)} s)</td><td>${r.lat_s==null?'?':r.lat_s+' s'}</td><td class="petit">${r.alts.map(a=>a[0]+' '+(a[1]*100).toFixed(0)).join(', ')}</td></tr>`).join('');
+ hx.fillStyle='#000';hx.fillRect(0,0,hc.width,hc.height);
+ (d.histo||[]).forEach(([dt,geste,actif])=>{const px=hc.width+dt/30*hc.width;hx.fillStyle=actif?'#27ae60':'#2c313c';hx.fillRect(px,5,3,35);hx.fillStyle=geste?'#2980b9':'#2c313c';hx.fillRect(px,50,3,35)});
+});
+</script></body></html>
