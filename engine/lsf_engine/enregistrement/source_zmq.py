@@ -13,12 +13,14 @@ from ..errors import AucuneImageError, EnregistrementError
 
 
 def estimer_fps(horodatages: list[float]) -> float:
+    """Estime la cadence à partir d'horodatages ; lève EnregistrementError s'il y en a trop peu."""
     if len(horodatages) < 2 or horodatages[-1] <= horodatages[0]:
         raise EnregistrementError("Trop peu d'images horodatées pour estimer la cadence.")
     return (len(horodatages) - 1) / (horodatages[-1] - horodatages[0])
 
 
 class SourceZmq:
+    """Source d'images qui reçoit les images JPEG de l'acquisition par ZeroMQ."""
     def __init__(self, endpoint: str, delai_ms: int = 5000, contexte: zmq.Context | None = None) -> None:
         self._ctx = contexte or zmq.Context.instance()
         self._socket = self._ctx.socket(zmq.PULL)
@@ -36,6 +38,7 @@ class SourceZmq:
         self.dernier_numero: int | None = None
 
     def lire(self) -> np.ndarray:
+        """Attend et décode l'image suivante ; lève AucuneImageError au bout du délai."""
         import cv2
 
         try:
@@ -58,4 +61,5 @@ class SourceZmq:
         return image
 
     def fermer(self) -> None:
+        """Ferme la socket."""
         self._socket.close(0)

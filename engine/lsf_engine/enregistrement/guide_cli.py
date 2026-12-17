@@ -45,6 +45,7 @@ LARGEUR, HAUTEUR = 450, 800
 
 
 def ouvrir_source(origine: str):
+    """Ouvre la source d'images : flux ZeroMQ (zmq://...), webcam (indice) ou fichier vidéo."""
     if origine.startswith("zmq://"):
         return SourceZmq(origine[len("zmq://"):], delai_ms=1000)  # court : la fenêtre doit rester réactive
     return SourceOpenCV(int(origine) if origine.isdigit() else origine)
@@ -175,6 +176,7 @@ def _choisir(reponse: str, vocab: Vocabulaire, vocab_chemin: Path) -> tuple[str,
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée de l'enregistreur guidé (fenêtre avec consignes, démonstration et relecture)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--signeur", help="code anonyme du signeur (s01, s02…) ; sans lui, l'outil demande qui enregistre")
     p.add_argument("--source", default="zmq://tcp://127.0.0.1:5555")

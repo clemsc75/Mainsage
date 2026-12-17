@@ -18,6 +18,7 @@ def augmenter(
     etirement_max: float = 0.25,
     p_perte_main: float = 0.05,
 ) -> np.ndarray:
+    """Applique une augmentation aléatoire (rotation, échelle, décalage, bruit, étirement, perte d'une main) à une séquence de points clés."""
     t = x.shape[0]
     pts = x.reshape(t, -1, 3).copy()
     absents = ~pts.any(axis=2)

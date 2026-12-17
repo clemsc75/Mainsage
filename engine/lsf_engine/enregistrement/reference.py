@@ -12,6 +12,7 @@ import numpy as np
 
 
 class BoucleDemo:
+    """Rejoue en boucle les images d'une démonstration à une cadence donnée."""
     def __init__(self, images: list[np.ndarray], fps: float) -> None:
         if not images or fps <= 0:
             raise ValueError("Une démonstration demande au moins une image et une cadence positive.")
@@ -19,9 +20,11 @@ class BoucleDemo:
         self._debut = 0.0
 
     def redemarrer(self, maintenant: float) -> None:
+        """Relance la démonstration depuis le début à l'instant donné."""
         self._debut = maintenant
 
     def image(self, maintenant: float) -> np.ndarray:
+        """Image de la démonstration à afficher à l'instant donné."""
         i = int((maintenant - self._debut) * self._fps) % len(self._images)
         return self._images[i]
 
@@ -70,6 +73,7 @@ def rechercher_signes(racine: Path | str, texte: str, limite: int = 15) -> list[
 
 
 def panneau_vide(largeur: int, hauteur: int) -> np.ndarray:
+    """Image noire de la taille demandée, à afficher quand il n'y a pas de démonstration."""
     return np.zeros((hauteur, largeur, 3), np.uint8)
 
 
