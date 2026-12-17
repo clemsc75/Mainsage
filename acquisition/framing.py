@@ -1,6 +1,6 @@
 """ACQ-03 : recadrage sur la zone du signeur (tête, buste, mains) au format portrait 9:16."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .errors import FrameError
 
@@ -11,11 +11,13 @@ MARGE = 1.15      # marge autour de la zone du signeur
 
 @dataclass(frozen=True)
 class Box:
+    """Zone rectangulaire (x, y, largeur, hauteur en pixels) autour du signeur."""
     x: int
     y: int
     w: int
     h: int
     tete_hors_champ: bool = False  # seul le bas du corps est visible : la tête est sortie par le haut
+    maintenue: bool = field(default=False, compare=False)  # boîte gardée par le lissage : position d'avant la perte
 
 
 def upper_body(person: Box, ratio: float = PART_HAUTE) -> Box:

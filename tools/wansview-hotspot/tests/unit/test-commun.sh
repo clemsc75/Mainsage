@@ -126,6 +126,15 @@ test_surcharges_ignorees_hors_mode_test() {
     egal "/etc /run/wansview-hotspot 2" "$SORTIE"
 }
 
+test_journal_partage_ecrit_une_ligne_json_masquee() {
+    reussit 'WH_JOURNAL=""; MAINSAGE_LOG_DIR="$WH_BAC/logs"; wh_journal ERREUR "$1"' \
+        $'échec "rtsp://u:p@cam/x"\nsuite'
+    egal 1 "$(wc -l <"$BAC/logs/outils.jsonl")"
+    contient "$(cat "$BAC/logs/outils.jsonl")" '"source":"outils","niveau":"ERROR","logger":"wansview-hotspot"'
+    contient "$(cat "$BAC/logs/outils.jsonl")" 'rtsp://***@cam/x'
+    ! grep -q 'u:p' "$BAC/logs/outils.jsonl" || echec "identifiants non masqués"
+}
+
 test_journal_structure_sans_saut_de_ligne() {
     reussit 'WH_JOURNAL="$WH_BAC/journal"; WH_SESSION=abc; wh_journal INFO "$1"' \
         $'ligne1\nniveau=ERREUR "x"'

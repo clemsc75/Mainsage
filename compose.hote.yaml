@@ -1,0 +1,38 @@
+# Surcharge facultative, Linux uniquement : MediaMTX et acquisition en réseau hôte.
+# Pourquoi : le pare-feu du point d'accès Wansview (tools/wansview-hotspot) bloque tout trafic transféré vers le
+# Wi-Fi (RTSP comme ONVIF/pan-tilt), donc un conteneur en réseau « bridge » ne joint pas la caméra. Un processus en
+# réseau hôte sort par le PC lui-même (chaîne output, non filtrée), comme n'importe quel programme local.
+# Les autres blocs restent en bridge et joignent MediaMTX par la passerelle du réseau Docker (sous-réseau fixé ici).
+#
+# Lancement : docker/lancer-hote.sh   (ou : docker compose -f compose.yaml -f compose.hote.yaml up --build)
+# Sous Docker Desktop (Windows) ne pas l'utiliser : le réseau bridge joint déjà la caméra, voir docker/README.md.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
+services:
+  mediamtx:
+    network_mode: host
+    ports: !reset []   # incompatible avec network_mode: host ; les ports sont ceux de MediaMTX (8554, 8889, 8189)
+    environment:
+      MTX_RTSPADDRESS: "172.28.0.1:8554"   # écoute sur la passerelle seulement
+      MTX_APIADDRESS: "172.28.0.1:9997"    # API non exposée hors du PC
+      MTX_RTSPTRANSPORTS: tcp              # la caméra n'est garantie qu'en RTSP/TCP
+      MTX_PATHS_CAM_RTSPTRANSPORT: tcp
+      MTX_RTMP: "no"
+      MTX_HLS: "no"
+      MTX_SRT: "no"
+  moteur:
+    ports:
+      - "127.0.0.1:5555:5555"   # l'acquisition (réseau hôte) y envoie les images ; jamais hors du PC
+  acquisition:
+    network_mode: host
+    environment:
+      ACQ_SOURCE: rtsp://172.28.0.1:8554/cam
+      ACQ_ZMQ_ENDPOINT: tcp://127.0.0.1:5555
+      MAINSAGE_LOG_URL: http://127.0.0.1:9880/logs
+  backend:
+    environment:
+      MAINSAGE_MEDIAMTX_API: http://172.28.0.1:9997

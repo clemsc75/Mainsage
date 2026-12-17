@@ -1,0 +1,35 @@
+# Page de débogage locale (V1) : http://localhost:8090. À empiler sur compose.yaml : docker compose -f compose.yaml -f compose.debug.yaml up -d --build
+services:
+  moteur:
+    command:
+      - --modele=/modeles/${MODELE_FICHIER:-lsf-0.3.0.pt}
+      - --zmq=tcp://0.0.0.0:5555
+      - --seuil=${MODELE_SEUIL:-0.5}
+      - --backend=http://backend:8000/api/recognitions
+      - --session=${SESSION_ID:-direct}
+      - --debug=tcp://0.0.0.0:5556
+  debug:
+    build: ./debug
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      MOTEUR_DEBUG: tcp://moteur:5556
+      BACKEND: http://backend:8000
+    ports:
+      - "127.0.0.1:8090:8090"
+    depends_on:
+      - moteur
+  # Flux portrait propre (sans squelette) : les images recadrées par l'acquisition (cadre qui suit la personne),
+  # relues depuis la page de debug puis publiées sur le chemin cam916 de MediaMTX pour le front.
+  portrait:
+    build:
+      context: .
+      dockerfile: acquisition/Dockerfile
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on: [debug]
+    entrypoint: ["ffmpeg", "-hide_banner", "-loglevel", "warning"]
+    command: [-f, mpjpeg, -use_wallclock_as_timestamps, "1", -i, "http://debug:8090/portrait.mjpg", -an,
+      -vf, "scale=540:960:force_original_aspect_ratio=decrease,pad=540:960:(ow-iw)/2:(oh-ih)/2",
+      -fps_mode, passthrough, -c:v, libx264, -preset, veryfast, -tune, zerolatency, -profile:v, main, -bf, "0", -g, "30", -crf, "20",
+      -pix_fmt, yuv420p, -f, rtsp, -rtsp_transport, tcp, "rtsp://172.28.0.1:8554/cam916"]

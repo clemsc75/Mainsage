@@ -29,6 +29,7 @@ class FrameSelector:
 
     @property
     def threshold_percent(self) -> float:
+        """Seuil de différence (en %) en dessous duquel une image est jugée identique à la précédente."""
         return self._seuil
 
     @threshold_percent.setter
@@ -38,6 +39,7 @@ class FrameSelector:
         self._seuil = float(valeur)
 
     def offer(self, image: np.ndarray) -> bool:
+        """Vrai si l'image diffère assez de la dernière retenue ; elle devient alors la nouvelle référence."""
         if self._derniere is not None and difference_percent(image, self._derniere) <= self._seuil:
             return False
         self._derniere = image
