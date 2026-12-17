@@ -27,6 +27,10 @@ engine/runs/
 *.avi
 *.mp4
 
+# Backend : base locale et fichiers vidéo envoyés
+backend/data/
+.coverage
+
 # Logs locaux
 mainsage-logs/
 *.jsonl
