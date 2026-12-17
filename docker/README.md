@@ -25,3 +25,15 @@ Le conteneur `logs` reçoit les lignes JSON de `acquisition`, `moteur` et `backe
 ```bash
 python -m pytest docker -q
 ```
+
+## Caméra derrière le point d'accès Wansview (Linux)
+
+Le pare-feu de `tools/wansview-hotspot` bloque tout trafic transféré vers le Wi-Fi (règle `oifname "$wifi" drop` du garde) : un conteneur en réseau « bridge » ne joint pas la caméra, ni en RTSP ni en ONVIF (pan/tilt). La surcharge `compose.hote.yaml` place `mediamtx` et `acquisition` en réseau hôte ; `backend` et `moteur` restent en bridge. MediaMTX écoute sur la passerelle du réseau Docker (`172.28.0.1`, sous-réseau fixé par la surcharge) et le port ZeroMQ du moteur (5555) n'est publié que sur `127.0.0.1`.
+
+L'adresse de la caméra change à chaque renouvellement DHCP : ne la figez pas dans `.env`. Le script la retrouve par l'adresse matérielle, écrit `camera.envfile` (ignoré par git, identifiants jamais affichés) et lance la stack :
+
+```bash
+CAMERA_MAC=aa:bb:cc:dd:ee:ff docker/lancer-hote.sh
+```
+
+Variables facultatives : `WIFI_IF` (interface du point d'accès, `wlp2s0` par défaut) et `SUBNET` (`10.42.0.0/24`). Sans la surcharge, `docker compose up --build` reste valable (Docker Desktop, caméra joignable en bridge).

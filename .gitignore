@@ -29,6 +29,7 @@ engine/runs/
 
 # Docker : modèle entraîné monté dans le conteneur du moteur
 models/
+camera.envfile
 
 # Backend : base locale et fichiers vidéo envoyés
 backend/data/
