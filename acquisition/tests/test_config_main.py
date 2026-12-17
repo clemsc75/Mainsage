@@ -83,8 +83,8 @@ def test_reglages_de_lissage():
 
 
 def test_tilt_desactive_par_defaut_et_activable():
-    assert Settings.from_env({"ACQ_SOURCE": "x"}).tilt_enabled is False
-    assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_TILT_ENABLED": "1"}).tilt_enabled is True
+    assert Settings.from_env({"ACQ_SOURCE": "x"}).tilt_enabled is True  # V1 : pan et tilt
+    assert Settings.from_env({"ACQ_SOURCE": "x", "ACQ_TILT_ENABLED": "0"}).tilt_enabled is False
 
 
 def test_impulsions_de_la_boucle_lente_reglables():
