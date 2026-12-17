@@ -8,6 +8,7 @@ Mode = Literal["word", "phrase"]
 
 
 class Candidate(BaseModel):
+    """Une alternative de traduction avec sa probabilité."""
     label: str
     p: float = Field(ge=0, le=1)
 
@@ -43,17 +44,20 @@ class Correction(BaseModel):
 
 
 class SentenceFinal(BaseModel):
+    """Phrase finale d'une session."""
     session_id: str
     sentence: str
     frame_timestamp: datetime
 
 
 class GestureState(BaseModel):
+    """État du geste : en train de signer ou en attente."""
     state: Literal["signing", "waiting"]
     frame_timestamp: datetime
 
 
 class PidSettings(BaseModel):
+    """Réglages PID de la caméra."""
     kp: float = 0.6
     ki: float = 0.05
     kd: float = 0.1
@@ -61,6 +65,7 @@ class PidSettings(BaseModel):
 
 
 class Settings(BaseModel):
+    """Réglages modifiables : seuil de différence, seuil de confiance, mode et PID."""
     diff_threshold_pct: float = Field(default=2.0, ge=0, le=100)
     confidence_threshold: float = Field(default=0.5, ge=0, le=1)
     mode: Mode = "word"
@@ -68,11 +73,13 @@ class Settings(BaseModel):
 
 
 class Source(BaseModel):
+    """Source vidéo courante (caméra ou fichier)."""
     kind: Literal["camera", "file"] = "camera"
     name: str = "Wansview Q5"
 
 
 class Status(BaseModel):
+    """État du système : source, connexions, latence et cadence."""
     source: Source
     camera_connected: bool
     engine_active: bool
@@ -83,6 +90,7 @@ class Status(BaseModel):
 
 
 class Session(BaseModel):
+    """Session de traduction avec ses dates et son mode."""
     id: str
     started_at: datetime
     ended_at: datetime | None = None

@@ -6,6 +6,7 @@ from .framing import Box
 
 
 class BoxSmoother:
+    """Lisse la zone du signeur (moyenne exponentielle) et la maintient quelques images quand la détection échoue."""
     def __init__(self, alpha: float = 0.5, hold_frames: int = 15):
         if not (0 < alpha <= 1):
             raise ConfigError(f"alpha de lissage hors de ]0, 1] : {alpha}")
@@ -17,6 +18,7 @@ class BoxSmoother:
         self._tete_hors_champ = False
 
     def update(self, box: Box | None) -> Box | None:
+        """Intègre la nouvelle détection (ou son absence) et renvoie la zone lissée, ou None si elle est perdue."""
         if box is not None:
             mesure = [box.x, box.y, box.w, box.h]
             a = self._alpha

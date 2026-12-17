@@ -46,6 +46,7 @@ def _ptz(reglages: Settings, source):
 
 
 def main(argv=None, env=None) -> int:
+    """Point d'entrée : lit les réglages (variables ACQ_*), assemble source, détecteur, PTZ et envoi, puis lance le pipeline. Renvoie le code de sortie."""
     configurer("acquisition")
     try:
         reglages = Settings.from_env(os.environ if env is None else env)

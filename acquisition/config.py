@@ -17,6 +17,7 @@ def _nombre(env: Mapping[str, str], nom: str, defaut: float) -> float:
 
 @dataclass(frozen=True)
 class Settings:
+    """Réglages de l'acquisition, lus depuis les variables d'environnement ACQ_*."""
     source: str
     zmq_endpoint: str
     diff_threshold: float
@@ -41,6 +42,7 @@ class Settings:
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
+        """Construit les réglages depuis un dictionnaire d'environnement ; lève ConfigError si ACQ_SOURCE manque ou si une valeur est invalide."""
         source = env.get("ACQ_SOURCE")
         if not source:
             raise ConfigError("ACQ_SOURCE est obligatoire (URL RTSP de MediaMTX ou chemin d'un fichier vidéo)")

@@ -24,6 +24,7 @@ MARGE_BORD = 0.03  # part de l'image : une boîte qui touche ce bord est en trai
 
 
 class PtzTracker:
+    """Recentre la caméra sur le signeur avec deux PID (pan et tilt), par impulsions ou en continu."""
     def __init__(self, ptz: PtzController, pan: PidConfig, tilt: PidConfig, enabled: bool = True,
                  tilt_enabled: bool = True, pulse_s: float | None = 0.3, settle_s: float = 1.3,
                  search_pulses: int = 0, startup_grace_s: float = 0.0, clock: Callable[[], float] = time.monotonic):
@@ -45,6 +46,7 @@ class PtzTracker:
         self._grace, self._debut = startup_grace_s, None  # la grâce court dès la première image (le modèle met du temps à charger)
 
     def track(self, person: Box | None, frame_w: int, frame_h: int, dt: float) -> None:
+        """Calcule et envoie la correction pan/tilt pour recentrer la zone du signeur ; cherche si personne n'est vu."""
         if not self.enabled:
             return
         now = self._clock()
@@ -110,6 +112,7 @@ class PtzTracker:
         self._pret_a = now + self._pulse + self._attente
 
     def halt(self) -> None:
+        """Remet les PID à zéro et arrête la caméra si elle bouge."""
         self._pid_pan.reset()
         self._pid_tilt.reset()
         if self._en_mouvement:

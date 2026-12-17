@@ -8,6 +8,7 @@ from .errors import ConfigError
 
 @dataclass(frozen=True)
 class PidConfig:
+    """Gains et limites d'un régulateur PID : kp, ki, kd, zone morte et bornes de sortie et d'intégrale."""
     kp: float
     ki: float
     kd: float
@@ -30,15 +31,18 @@ def _borne(valeur: float, limite: float) -> float:
 
 
 class Pid:
+    """Régulateur PID avec zone morte, sortie bornée et intégrale limitée (anti-emballement)."""
     def __init__(self, config: PidConfig):
         self.config = config
         self.reset()
 
     def reset(self) -> None:
+        """Remet à zéro l'intégrale et l'erreur précédente."""
         self._integrale = 0.0
         self._erreur_precedente: float | None = None
 
     def update(self, error: float, dt: float) -> float:
+        """Calcule la commande pour l'erreur donnée et le temps écoulé dt (secondes) ; renvoie 0 dans la zone morte."""
         if not (dt > 0 and math.isfinite(dt)):
             raise ValueError(f"dt doit être strictement positif : {dt}")
         c = self.config

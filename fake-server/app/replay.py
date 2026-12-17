@@ -12,6 +12,7 @@ MODEL_VERSION = "0.0.0-fake"
 
 
 def load_scenario(path: str | Path) -> dict:
+    """Charge un scénario de traductions depuis un fichier JSON."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
