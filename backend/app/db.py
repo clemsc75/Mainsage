@@ -19,6 +19,7 @@ class UTCDateTime(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
+        """Convertit la date en UTC sans fuseau avant l'écriture en base."""
         if value is None:
             return None
         if value.tzinfo is None:
@@ -26,14 +27,17 @@ class UTCDateTime(TypeDecorator):
         return value.astimezone(timezone.utc).replace(tzinfo=None)
 
     def process_result_value(self, value, dialect):
+        """Redonne le fuseau UTC à la date lue en base."""
         return None if value is None else value.replace(tzinfo=timezone.utc)
 
 
 class Base(DeclarativeBase):
+    """Classe de base des tables SQLAlchemy."""
     pass
 
 
 class SessionRow(Base):
+    """Table des sessions de traduction."""
     __tablename__ = "sessions"
     id: Mapped[str] = mapped_column(String(100), primary_key=True)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime)
@@ -42,6 +46,7 @@ class SessionRow(Base):
 
 
 class RecognitionRow(Base):
+    """Table des reconnaissances (un signe reconnu par ligne)."""
     __tablename__ = "recognitions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
@@ -60,6 +65,7 @@ class RecognitionRow(Base):
 
 
 class AlternativeRow(Base):
+    """Table des alternatives proposées pour chaque reconnaissance."""
     __tablename__ = "alternatives"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     recognition_id: Mapped[int] = mapped_column(ForeignKey("recognitions.id", ondelete="CASCADE"), index=True)
@@ -69,6 +75,7 @@ class AlternativeRow(Base):
 
 
 class SettingRow(Base):
+    """Table clé-valeur des réglages (valeur en JSON)."""
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
     value: Mapped[str] = mapped_column(Text)  # JSON
@@ -79,6 +86,7 @@ def _is_memory(url: str) -> bool:
 
 
 def make_engine(url: str) -> Engine:
+    """Crée le moteur SQLAlchemy (SQLite, dossier créé au besoin)."""
     if _is_memory(url):
         engine = create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
     else:
