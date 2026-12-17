@@ -22,6 +22,7 @@ from .squelette import segments_squelette
 
 
 class Application:
+    """Fenêtre Tkinter de débogage : image, squelette, état du geste et probabilités, avec pause et pas à pas."""
     PERIODE_MS = 30
 
     def __init__(self, racine: tk.Tk, adresse: str) -> None:
@@ -46,13 +47,16 @@ class Application:
         racine.after(self.PERIODE_MS, self.boucle)
 
     def basculer(self) -> None:
+        """Bascule entre lecture en direct et pause."""
         self.lecture.reprendre() if self.lecture.en_pause else self.lecture.pause()
         self.afficher(self.lecture.courante())
 
     def pas(self, sens: int) -> None:
+        """Avance ou recule d'une image (sens +1 ou -1) en pause."""
         self.afficher(self.lecture.pas(sens))
 
     def boucle(self) -> None:
+        """Reçoit les trames du moteur et rafraîchit l'affichage à intervalle régulier."""
         while self.socket.poll(0):
             self.lecture.ajouter(decoder(self.socket.recv_multipart()))
         if not self.lecture.en_pause:
@@ -60,6 +64,7 @@ class Application:
         self.racine.after(self.PERIODE_MS, self.boucle)
 
     def afficher(self, t: TrameDebug | None) -> None:
+        """Dessine une trame : image, squelette, état du geste et probabilités."""
         if t is None:
             return
         image = t.image.copy()
@@ -80,6 +85,7 @@ class Application:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Lance la fenêtre de débogage connectée au moteur (--adresse ZeroMQ)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--adresse", default="tcp://127.0.0.1:5556", help="adresse ZeroMQ du moteur")
     args = p.parse_args(argv)

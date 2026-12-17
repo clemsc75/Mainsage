@@ -14,6 +14,7 @@ from ..errors import EnregistrementError
 
 @dataclass
 class TrameDebug:
+    """Trame de débogage : image, points clés bruts, état du geste et probabilités."""
     numero: int
     image: np.ndarray  # BGR
     points: np.ndarray  # (1662,) brut
@@ -22,6 +23,7 @@ class TrameDebug:
 
 
 class PublieurDebug:
+    """Publie les trames de débogage en ZeroMQ ; inactif si aucune adresse n'est donnée."""
     def __init__(self, adresse: str | None) -> None:
         self._socket = None
         if adresse is None:
@@ -35,9 +37,11 @@ class PublieurDebug:
 
     @property
     def actif(self) -> bool:
+        """Vrai si le publieur envoie réellement des trames."""
         return self._socket is not None
 
     def publier(self, t: TrameDebug) -> None:
+        """Envoie une trame (métadonnées JSON et image JPEG) ; sans effet si inactif."""
         if self._socket is None:
             return
         import cv2
@@ -54,12 +58,14 @@ class PublieurDebug:
         self._socket.send_multipart([json.dumps(meta).encode(), jpeg.tobytes()])
 
     def fermer(self) -> None:
+        """Ferme la socket."""
         if self._socket is not None:
             self._socket.close()
             self._socket = None
 
 
 def decoder(parties: list[bytes]) -> TrameDebug:
+    """Reconstruit une TrameDebug depuis les deux parties reçues (métadonnées JSON, image JPEG)."""
     import cv2
 
     meta = json.loads(parties[0])

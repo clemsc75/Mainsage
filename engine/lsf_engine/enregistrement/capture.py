@@ -10,6 +10,7 @@ from ..errors import EnregistrementError
 
 
 class SourceVideo(Protocol):
+    """Interface d'une source d'images pour l'enregistreur."""
     def lire(self) -> np.ndarray | None:
         """Image BGR suivante, ou None en fin de flux."""
 
@@ -17,6 +18,7 @@ class SourceVideo(Protocol):
 
 
 class EcrivainVideo(Protocol):
+    """Interface d'un écrivain de fichier vidéo."""
     def ecrire(self, image: np.ndarray) -> None: ...
 
     def fermer(self) -> None: ...
@@ -51,21 +53,26 @@ class SourceOpenCV:
 
     @property
     def fps(self) -> float:
+        """Cadence de la source (30 par défaut si inconnue)."""
         return float(self._cap.get(5) or 30.0)  # CAP_PROP_FPS
 
     @property
     def taille(self) -> tuple[int, int]:
+        """Taille des images (largeur, hauteur)."""
         return int(self._cap.get(3)), int(self._cap.get(4))  # largeur, hauteur
 
     def lire(self) -> np.ndarray | None:
+        """Image suivante, ou None en fin de flux."""
         ok, image = self._cap.read()
         return image if ok else None
 
     def fermer(self) -> None:
+        """Libère la webcam ou le fichier."""
         self._cap.release()
 
 
 class EcrivainOpenCV:
+    """Écrit une vidéo MP4 avec OpenCV."""
     def __init__(self, chemin: Path, fps: float, taille: tuple[int, int]) -> None:
         import cv2
 
@@ -75,7 +82,9 @@ class EcrivainOpenCV:
             raise EnregistrementError(f"Impossible d'écrire {chemin}.")
 
     def ecrire(self, image: np.ndarray) -> None:
+        """Écrit une image."""
         self._w.write(image)
 
     def fermer(self) -> None:
+        """Ferme le fichier vidéo."""
         self._w.release()

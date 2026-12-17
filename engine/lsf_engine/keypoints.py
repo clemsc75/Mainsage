@@ -24,6 +24,7 @@ DIM_IMAGE = DIM_POSE + 2 * DIM_MAIN + DIM_VISAGE  # 1662
 
 
 class Extracteur(Protocol):
+    """Interface d'un extracteur de points clés."""
     def traiter(self, image_rgb: np.ndarray): ...
 
     def fermer(self) -> None: ...
@@ -63,9 +64,11 @@ class ExtracteurMediaPipe:
         )
 
     def traiter(self, image_rgb: np.ndarray):
+        """Analyse une image RGB avec MediaPipe Holistic."""
         return self._h.process(image_rgb)
 
     def fermer(self) -> None:
+        """Libère le modèle MediaPipe."""
         self._h.close()
 
 
