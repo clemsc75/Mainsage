@@ -26,7 +26,7 @@ Découpage retenu : **un vrai signeur mis de côté à tour de rôle** (validati
 
 Ce que ça vaut :
 - C'est le test le plus honnête possible ici : il mesure la généralisation à une personne inconnue.
-- Il ne repose que sur **trois** personnes. Les 60 clips d'un même signeur sont très corrélés : l'échantillon réel est proche de 3, pas de 60. L'incertitude est grande (plusieurs points d'écart juste entre deux graines) ; on rapporte le score par signeur, pas seulement la moyenne.
+- Il ne repose que sur **trois** personnes. Les clips d'un même signeur sont très corrélés : l'échantillon réel est proche de 3, pas de 60. L'incertitude est grande (plusieurs points d'écart juste entre deux graines) ; on rapporte le score par signeur, pas seulement la moyenne.
 - *merci* et *ça va* n'ont que deux signeurs : quand l'un est écarté, il ne reste qu'un seul vrai signeur pour ce signe. Ces plis sont les plus durs.
 - Avec 4 signes, le hasard donne 25 % en top 1 et **75 % en top 3** : le top 3 est quasi sans valeur ici, le top 1 est la mesure à citer.
 - Un test « mêmes signeurs, répétitions inédites » (`--test-par-mot`) reste possible mais est plus optimiste (même personne) : à ne pas présenter comme un score sur signeur inconnu.
