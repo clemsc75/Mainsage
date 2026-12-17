@@ -9,12 +9,14 @@ from .errors import PublicationError
 
 
 class PublieurBackend:
+    """Envoie les messages du moteur au backend par requête HTTP POST."""
     def __init__(self, url: str, delai: float = 2.0) -> None:
         if urlparse(url).scheme not in ("http", "https"):
             raise PublicationError(f"Adresse du backend invalide (http ou https attendu) : {url!r}")
         self.url, self.delai = url, delai
 
     def publier(self, json_texte: str) -> None:
+        """Envoie le JSON au backend ; lève PublicationError en cas d'échec."""
         requete = urllib.request.Request(
             self.url, data=json_texte.encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST"
         )

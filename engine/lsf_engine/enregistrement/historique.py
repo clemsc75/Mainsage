@@ -16,6 +16,7 @@ SEUIL_FPS = 5.0
 
 @dataclass(frozen=True)
 class Exemple:
+    """Un clip déjà enregistré, avec son signe, son signeur, sa consigne et ses mesures."""
     signe: str
     signeur: str
     chemin: Path
@@ -33,6 +34,7 @@ def _lignes(racine: Path) -> list[dict]:
 
 
 def lister_exemples(racine: Path | str, signeur: str) -> list[Exemple]:
+    """Liste les exemples déjà enregistrés par un signeur."""
     racine = Path(racine)
     exemples = [
         Exemple(m["signe"], m["signeur"], racine / m["fichier"], m.get("consigne", "?"), m.get("date", ""),
@@ -43,6 +45,7 @@ def lister_exemples(racine: Path | str, signeur: str) -> list[Exemple]:
 
 
 def suspect(exemple: Exemple) -> bool:
+    """Vrai si le clip est douteux : trop court ou cadence trop basse."""
     return exemple.nb_images < SEUIL_IMAGES or exemple.fps < SEUIL_FPS
 
 
@@ -55,6 +58,7 @@ def signeurs_existants(racine: Path | str) -> dict[str, int]:
 
 
 def prochain_code_signeur(racine: Path | str) -> str:
+    """Prochain code anonyme libre (s01, s02, ...)."""
     numeros = [int(m.group(1)) for code in signeurs_existants(racine) if (m := re.fullmatch(r"s(\d+)", code))]
     return f"s{max(numeros, default=0) + 1:02d}"
 

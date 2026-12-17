@@ -16,6 +16,7 @@ VISIBILITE_MIN = 0.5
 
 @dataclass(frozen=True)
 class Segment:
+    """Séquence de points clés correspondant à un geste."""
     premiere_image: int
     derniere_image: int
     points: np.ndarray  # (images, DIM_IMAGE)
@@ -38,6 +39,7 @@ def mains_actives(image: np.ndarray, marge: float = 1.2) -> bool:
 
 
 class Segmenteur:
+    """Découpe le flux de points clés en segments, un par geste (mains levées)."""
     def __init__(self, images_debut: int = 3, images_fin: int = 5, longueur_min: int = 15) -> None:
         self.images_debut, self.images_fin, self.longueur_min = images_debut, images_fin, longueur_min
         self._actives = 0
@@ -47,6 +49,7 @@ class Segmenteur:
 
     @property
     def en_geste(self) -> bool:
+        """Vrai si un geste est en cours."""
         return self._geste
 
     def pousser(self, numero: int, image: np.ndarray) -> Segment | None:

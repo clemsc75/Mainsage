@@ -27,4 +27,5 @@ class BoxSmoother:
             self._manques += 1
             if self._manques > self._hold:
                 self._etat = None
-        return None if self._etat is None else Box(*(round(v) for v in self._etat), tete_hors_champ=self._tete_hors_champ)
+        return None if self._etat is None else Box(*(round(v) for v in self._etat), tete_hors_champ=self._tete_hors_champ,
+                                                   maintenue=box is None)

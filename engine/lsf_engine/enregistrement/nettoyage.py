@@ -62,6 +62,7 @@ def purger(racine: Path | str, signeur: str, mot: str | None = None, points: Pat
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Supprime les enregistrements (et leurs points clés) d'un signeur ou d'un mot, avec confirmation."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--signeur", required=True)
     p.add_argument("--mot", help="un seul mot (sinon tous les mots du signeur)")
