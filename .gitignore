@@ -27,6 +27,9 @@ engine/runs/
 *.avi
 *.mp4
 
+# Docker : modèle entraîné monté dans le conteneur du moteur
+models/
+
 # Backend : base locale et fichiers vidéo envoyés
 backend/data/
 .coverage
