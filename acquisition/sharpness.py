@@ -17,4 +17,5 @@ def laplacian_variance(image: np.ndarray) -> float:
 
 
 def is_blurry(image: np.ndarray, threshold: float = SEUIL_FLOU_DEFAUT) -> bool:
+    """Vrai si la variance du laplacien de l'image est sous le seuil (image floue)."""
     return laplacian_variance(image) < threshold

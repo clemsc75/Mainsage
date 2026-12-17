@@ -41,6 +41,7 @@ def put_latest(q: queue.Queue, item: Any) -> None:
 
 @dataclass
 class Stats:
+    """Compteurs du pipeline : images capturées, floues, retenues, envoyées et en échec d'envoi."""
     captured: int = 0
     blurry: int = 0
     selected: int = 0
@@ -49,6 +50,7 @@ class Stats:
 
 
 class Pipeline:
+    """Chaîne d'acquisition en 5 threads : capture, détection, suivi PTZ, sélection et envoi au moteur."""
     def __init__(self, source: CameraSource, detector: PersonDetector, selector: FrameSelector,
                  sender, tracker: PtzTracker, queue_size: int = 2, blur_threshold: float = 100.0,
                  smoother: BoxSmoother | None = None):
@@ -152,10 +154,12 @@ class Pipeline:
             self.tracker.halt()
 
     def start(self) -> None:
+        """Démarre les threads du pipeline."""
         for t in self._threads:
             t.start()
 
     def stop(self, timeout: float = 5.0) -> None:
+        """Arrête les threads, ferme la source et attend leur fin (timeout en secondes)."""
         self._stop.set()
         self.source.close()  # débloque une lecture en attente (ffmpeg)
         for t in self._threads:
