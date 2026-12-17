@@ -45,10 +45,10 @@ def jouer(m, n):
 
 
 def test_un_geste_donne_un_message():
-    scenario = "..." + "X" * 12 + "." * 12
+    scenario = "..." + "X" * 18 + "." * 12
     (msg,) = jouer(moteur(scenario), len(scenario))
     assert msg.top.label == "bonjour" and msg.session_id == "t"
-    assert msg.start_frame == 3 and msg.end_frame == 14
+    assert msg.start_frame == 3 and msg.end_frame == 20
 
 
 def test_aucun_geste_aucun_message():
@@ -57,12 +57,12 @@ def test_aucun_geste_aucun_message():
 
 
 def test_geste_en_cours_a_la_fin_est_rendu_par_terminer():
-    scenario = "..." + "X" * 12
+    scenario = "..." + "X" * 18
     assert len(jouer(moteur(scenario), len(scenario))) == 1
 
 
 def test_le_message_porte_l_horodatage_de_l_image_ou_le_geste_se_termine():
-    scenario = "..." + "X" * 12 + "." * 12
+    scenario = "..." + "X" * 18 + "." * 12
     m = moteur(scenario)
     sortie = []
     for k in range(len(scenario)):
@@ -70,12 +70,12 @@ def test_le_message_porte_l_horodatage_de_l_image_ou_le_geste_se_termine():
         if r:
             sortie.append(r)
     (msg,) = sortie
-    # fin du geste = image 14 -> 1001.4 s après l'époque Unix
-    assert msg.frame_timestamp == "1970-01-01T00:16:41.400Z"
+    # fin du geste = image 20 -> 1002.0 s après l'époque Unix
+    assert msg.frame_timestamp == "1970-01-01T00:16:42.000Z"
 
 
 def test_sans_horodatage_le_champ_est_absent_du_json():
-    scenario = "..." + "X" * 12 + "." * 12
+    scenario = "..." + "X" * 18 + "." * 12
     (msg,) = jouer(moteur(scenario), len(scenario))
     assert msg.frame_timestamp is None
     assert "frame_timestamp" not in msg.model_dump_json(exclude_none=True)
@@ -89,7 +89,7 @@ def test_un_echec_d_envoi_au_backend_n_arrete_pas_le_moteur(capsys):
         def publier(self, texte):
             raise PublicationError("backend injoignable")
 
-    scenario = "..." + "X" * 12 + "." * 12
+    scenario = "..." + "X" * 18 + "." * 12
     (msg,) = jouer(moteur(scenario), len(scenario))
     _Sortie(Refus()).emettre(msg)  # ne lève pas
     assert '"top"' in capsys.readouterr().out

@@ -75,3 +75,9 @@ def test_en_geste_indique_le_signeur_actif():
     seg = Segmenteur(images_debut=2, images_fin=3, longueur_min=4)
     etats = [seg.en_geste for n, im in enumerate(flux("..XXXX")) if seg.pousser(n, im) is None or True]
     assert etats[-1] is True and etats[0] is False
+
+
+def test_reglages_par_defaut_adaptes_a_15_images_par_seconde():
+    seg = Segmenteur()
+    assert seg.longueur_min == 15  # moins d'une seconde de geste : ignoré
+    assert seg.images_fin == 5     # ~0,33 s au repos suffit à clore un signe
