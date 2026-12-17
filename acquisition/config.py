@@ -31,6 +31,7 @@ class Settings:
     ptz_pulse: float
     ptz_settle: float
     search_pulses: int
+    startup_grace: float
     lock_target: bool
     pid_pan: PidConfig
     pid_tilt: PidConfig
@@ -60,6 +61,9 @@ class Settings:
         impulsion = _nombre(env, "ACQ_PTZ_PULSE", 0.3)
         if impulsion <= 0:
             raise ConfigError("ACQ_PTZ_PULSE doit être positive (durée d'une impulsion, en secondes)")
+        grace = _nombre(env, "ACQ_STARTUP_GRACE", 3.0)
+        if grace < 0:
+            raise ConfigError("ACQ_STARTUP_GRACE doit être positive ou nulle (secondes sans mouvement au lancement)")
         lecteur = env.get("ACQ_READER", "ffmpeg")
         if lecteur not in ("ffmpeg", "opencv"):
             raise ConfigError(f"ACQ_READER doit valoir ffmpeg ou opencv : {lecteur}")
@@ -79,6 +83,7 @@ class Settings:
             ptz_pulse=impulsion,
             ptz_settle=_nombre(env, "ACQ_PTZ_SETTLE", 1.3),
             search_pulses=int(_nombre(env, "ACQ_SEARCH_PULSES", 3)),
+            startup_grace=grace,
             lock_target=env.get("ACQ_LOCK_TARGET", "0") == "1",
             tilt_enabled=env.get("ACQ_TILT_ENABLED", "0") in ("1", "true", "oui"),
             pid_pan=pid, pid_tilt=replace(pid, dead_zone=_nombre(env, "ACQ_TILT_DEAD_ZONE", 0.3)),

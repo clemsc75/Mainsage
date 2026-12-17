@@ -70,8 +70,8 @@ def connecter(hote: str, port: int, utilisateur: str, mot_de_passe: str, client=
     """
     onvif = charger_client_onvif()
     client = client or onvif.ClientOnvif(hote, port, utilisateur, mot_de_passe)
-    client.synchroniser_horloge()
     try:
+        client.synchroniser_horloge()
         capacites = client.appeler(onvif.CHEMIN_SERVICE, "tds", "GetCapabilities", "<Category>All</Category>")
         adresse = capacites.findtext(".//tt:PTZ/tt:XAddr", namespaces=onvif.NS)
         if not adresse:
