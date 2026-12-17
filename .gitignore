@@ -17,9 +17,24 @@ dist/
 audits/
 .claude/
 
+# Moteur : données personnelles et jeux de données (jamais commités)
+engine/data/
+engine/runs/
+*.npz
+.coverage
+
 # Vidéos d'essai (données personnelles : jamais dans le dépôt)
 *.avi
 *.mp4
 
 # Docker : modèle entraîné monté dans le conteneur du moteur
 models/
+
+# Backend : base locale et fichiers vidéo envoyés
+backend/data/
+.coverage
+
+# Logs locaux
+mainsage-logs/
+*.jsonl
+*.jsonl.[0-9]

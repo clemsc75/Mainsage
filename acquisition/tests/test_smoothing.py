@@ -66,3 +66,10 @@ def test_le_drapeau_tete_hors_champ_suit_la_derniere_mesure():
     assert lisseur.update(Box(0, 0, 10, 10, tete_hors_champ=True)).tete_hors_champ
     assert lisseur.update(None).tete_hors_champ  # maintien : le drapeau reste
     assert not lisseur.update(Box(0, 0, 10, 10)).tete_hors_champ
+
+
+def test_la_boite_maintenue_est_marquee_et_la_boite_mesuree_ne_l_est_pas():
+    lisseur = BoxSmoother(alpha=0.5, hold_frames=2)
+    assert not lisseur.update(Box(100, 100, 200, 300)).maintenue
+    assert lisseur.update(None).maintenue
+    assert not lisseur.update(Box(100, 100, 200, 300)).maintenue
