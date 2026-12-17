@@ -1,4 +1,4 @@
-"""Pont de débogage (jamais commité) : lit le flux ZeroMQ de débogage du moteur et le traduit pour le navigateur.
+"""Pont de débogage (interface V1 pour développeurs) : lit le flux ZeroMQ de débogage du moteur et le traduit pour le navigateur.
 
 Navigateur -> http://localhost:8090 ; flux d'état en SSE sur /flux. Ne modifie ni le moteur ni le backend.
 Reproduit la règle de segmentation du moteur (engine/lsf_engine/segmentation.py) pour montrer pourquoi un geste
