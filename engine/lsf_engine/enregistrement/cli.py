@@ -60,6 +60,7 @@ class _SourceAffichee:
 
 
 def boucle(session: SessionEnregistrement, source: SourceOpenCV) -> None:
+    """Boucle interactive de l'enregistreur : affiche la source et enregistre un clip à chaque commande clavier."""
     import cv2
 
     signes = session.vocabulaire.signes
@@ -100,6 +101,7 @@ def boucle(session: SessionEnregistrement, source: SourceOpenCV) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée de l'enregistreur simple (signeur, source, racine, vocabulaire)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--signeur", required=True, help="code anonyme du signeur (s01, s02…)")
     p.add_argument("--source", default="0", help="indice de webcam ou fichier vidéo (défaut 0)")

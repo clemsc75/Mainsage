@@ -10,6 +10,7 @@ from .errors import SendError
 
 
 def encode_jpeg(image: np.ndarray, quality: int = 85) -> bytes:
+    """Encode une image en JPEG (qualité de 1 à 100) ; lève SendError si l'encodage échoue."""
     if not 1 <= quality <= 100:
         raise SendError(f"qualité JPEG hors de 1 à 100 : {quality}")
     ok, tampon = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, quality])
@@ -32,6 +33,7 @@ class ZmqSender:
         self._socket.connect(endpoint)
 
     def send(self, image: np.ndarray, index: int, timestamp: float) -> None:
+        """Envoie l'en-tête JSON (index, horodatage, taille) puis l'image JPEG en ZeroMQ ; lève SendError si le moteur est injoignable."""
         h, w = image.shape[:2]
         entete = json.dumps({"frame": index, "timestamp": timestamp, "width": w, "height": h})
         try:
@@ -40,4 +42,5 @@ class ZmqSender:
             raise SendError("moteur injoignable ou saturé") from exc
 
     def close(self) -> None:
+        """Ferme la socket ZeroMQ."""
         self._socket.close()

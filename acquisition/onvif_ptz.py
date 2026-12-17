@@ -32,6 +32,7 @@ def charger_client_onvif():
 
 
 class OnvifPtzController(PtzController):
+    """Contrôle pan/tilt d'une caméra ONVIF par requêtes SOAP (ContinuousMove et Stop)."""
     def __init__(self, call: Callable[..., object], ptz_path: str, profile_token: str):
         self._call = call
         self._chemin = ptz_path
@@ -45,6 +46,7 @@ class OnvifPtzController(PtzController):
             raise PtzError(str(exc)) from exc
 
     def move(self, pan: float, tilt: float) -> None:
+        """Lance un mouvement continu à la vitesse donnée (de -1 à 1 par axe)."""
         valider_vitesse(pan, tilt)
         vitesse = f'<Velocity><PanTilt x="{pan:g}" y="{tilt:g}" xmlns="{ESPACE_SCHEMA}"/></Velocity>'
         self._envoyer("ContinuousMove", f"{vitesse}<Timeout>{DELAI_SECURITE}</Timeout>")
@@ -57,6 +59,7 @@ class OnvifPtzController(PtzController):
             self._envoyer("AbsoluteMove", f'<Position><PanTilt x="0" y="0" xmlns="{ESPACE_SCHEMA}"/></Position>')
 
     def stop(self) -> None:
+        """Arrête le mouvement de la caméra."""
         self._envoyer("Stop", "<PanTilt>true</PanTilt><Zoom>false</Zoom>")
 
 
@@ -67,8 +70,8 @@ def connecter(hote: str, port: int, utilisateur: str, mot_de_passe: str, client=
     """
     onvif = charger_client_onvif()
     client = client or onvif.ClientOnvif(hote, port, utilisateur, mot_de_passe)
-    client.synchroniser_horloge()
     try:
+        client.synchroniser_horloge()
         capacites = client.appeler(onvif.CHEMIN_SERVICE, "tds", "GetCapabilities", "<Category>All</Category>")
         adresse = capacites.findtext(".//tt:PTZ/tt:XAddr", namespaces=onvif.NS)
         if not adresse:

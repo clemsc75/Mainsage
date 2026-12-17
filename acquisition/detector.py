@@ -13,6 +13,7 @@ FENETRE_HOG = (64, 128)  # largeur, hauteur minimales de l'image pour le détect
 
 
 class PersonDetector(ABC):
+    """Interface d'un détecteur de signeur : renvoie la zone à cadrer dans une image."""
     @abstractmethod
     def detect(self, image: np.ndarray) -> Box | None:
         """Zone du signeur (tête, buste, mains visibles), ou None."""
@@ -22,10 +23,12 @@ class PersonDetector(ABC):
 
 
 class FakePersonDetector(PersonDetector):
+    """Détecteur de test qui rejoue une liste de zones prédéfinies."""
     def __init__(self, boxes: list[Box | None]):
         self._boxes = list(boxes)
 
     def detect(self, image: np.ndarray) -> Box | None:
+        """Renvoie la zone suivante de la liste, ou None quand elle est épuisée."""
         return self._boxes.pop(0) if self._boxes else None
 
 
@@ -37,6 +40,7 @@ class HogPersonDetector(PersonDetector):
         self._hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
 
     def detect(self, image: np.ndarray) -> Box | None:
+        """Détecte une personne entière avec le descripteur HOG d'OpenCV ; None si l'image est trop petite ou vide."""
         h, w = image.shape[:2]
         if w < FENETRE_HOG[0] or h < FENETRE_HOG[1]:
             return None
@@ -75,6 +79,7 @@ class PoseDetector(PersonDetector):
         self._perdues = 0
 
     def detect(self, image: np.ndarray) -> Box | None:
+        """Cadre le signeur à partir des points de pose MediaPipe (tête, buste, mains) ; None si personne n'est vu."""
         h, w = image.shape[:2]
         zone = self._zone_cible(w, h)
         if zone is None:
@@ -138,4 +143,5 @@ class PoseDetector(PersonDetector):
         return Box(int(x0), int(y0), int(x1 - x0), int(y1 - y0), tete_hors_champ=tete_hors_champ)
 
     def close(self) -> None:
+        """Libère le modèle MediaPipe."""
         self._pose.close()

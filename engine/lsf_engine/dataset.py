@@ -23,6 +23,7 @@ PREFIXE_SYNTHETIQUE = "synth"
 
 @dataclass(frozen=True)
 class Exemple:
+    """Un clip d'entraînement : séquence de points clés, classe, origine, signeur et indicateur synthétique."""
     x: np.ndarray  # (longueur, 342)
     classe: int
     origine: str
@@ -34,6 +35,7 @@ class Exemple:
 
 
 def est_signeur_synthetique(code: str) -> bool:
+    """Vrai si le code de signeur désigne un signeur synthétique."""
     return code.startswith(PREFIXE_SYNTHETIQUE)
 
 
@@ -43,6 +45,7 @@ def preparer(points: np.ndarray, longueur: int) -> np.ndarray:
 
 
 def charger_exemples(dossier: Path | str, vocabulaire: Vocabulaire, longueur: int) -> list[Exemple]:
+    """Charge les exemples du manifeste d'un dossier de points clés, limités au vocabulaire et ramenés à la longueur voulue."""
     dossier = Path(dossier)
     exemples = []
     for ligne in (dossier / "manifeste.jsonl").read_text(encoding="utf-8").splitlines():

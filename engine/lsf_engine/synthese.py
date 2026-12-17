@@ -79,10 +79,12 @@ class Profil:
 
     @staticmethod
     def neutre(code: str) -> "Profil":
+        """Profil sans déformation, pour un signeur réel."""
         return Profil(code)
 
 
 def tirer_profil(code: str, rng: np.random.Generator, gaucher: bool = False) -> Profil:
+    """Tire au hasard un profil de signeur synthétique (proportions, amplitude, vitesse, bruit)."""
     u = rng.uniform
     return Profil(
         code=code,
@@ -263,6 +265,7 @@ def generer(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée : génère les signeurs synthétiques à partir des points clés réels."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--points", type=Path, default=Path("data/points"))
     p.add_argument("--signeurs", type=int, default=40, help="nombre de signeurs synthétiques par mot (0 = tout supprimer)")

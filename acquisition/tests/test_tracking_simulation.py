@@ -107,3 +107,28 @@ def test_zone_morte_du_tilt_par_defaut_arrete_l_oscillation():
         ecarts, camera = _simuler(tilt, 1.43, depart=depart, quantifiee=True)
         assert max(abs(e) for e in ecarts[-200:]) <= tilt.dead_zone
         assert camera.v == 0.0
+
+
+def test_signeur_au_bord_au_lancement_puis_detection_perdue_la_camera_ne_s_eloigne_pas_de_lui():
+    """Symptôme du 2026-12-14 : la caméra le centre, puis part instantanément sur le côté. L'image arrivant avec
+    1,3 s de retard, le lissage retient une boîte d'avant le mouvement, et la recherche part vers son bord."""
+    from acquisition.smoothing import BoxSmoother
+
+    reglages = Settings.from_env({"ACQ_SOURCE": "x"})
+    t = [0.0]
+    camera = PlanteCamera(1.0, quantifiee=True)
+    suiveur = PtzTracker(camera, reglages.pid_pan, reglages.pid_tilt, pulse_s=reglages.ptz_pulse,
+                         settle_s=reglages.ptz_settle, search_pulses=reglages.search_pulses,
+                         startup_grace_s=reglages.startup_grace, clock=lambda: t[0])
+    lisseur = BoxSmoother(reglages.smoothing_alpha, reglages.hold_frames)
+    decalage, historique, ecarts = 0.95, [0.95] * (LATENCE_IMAGES + 1), []
+    for i in range(round(30.0 / DT)):
+        vu = max(-1.0, min(1.0, historique[-1 - LATENCE_IMAGES]))
+        perdu = 4.0 <= i * DT <= 9.0  # flou de mouvement : MediaPipe ne voit plus personne pendant 5 s
+        boite = None if perdu else Box(int(L / 2 + vu * L / 2 - 150), 440, 300, 200)
+        suiveur.track(lisseur.update(boite), L, H, DT)
+        decalage -= camera.v * DT
+        historique.append(decalage)
+        ecarts.append(decalage)
+        t[0] += DT
+    assert min(ecarts) > -0.5

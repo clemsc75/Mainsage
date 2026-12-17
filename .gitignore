@@ -26,3 +26,16 @@ engine/runs/
 # Vidéos d'essai (données personnelles : jamais dans le dépôt)
 *.avi
 *.mp4
+
+# Docker : modèle entraîné monté dans le conteneur du moteur
+models/
+camera.envfile
+
+# Backend : base locale et fichiers vidéo envoyés
+backend/data/
+.coverage
+
+# Logs locaux
+mainsage-logs/
+*.jsonl
+*.jsonl.[0-9]

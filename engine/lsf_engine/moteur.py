@@ -26,28 +26,33 @@ log = logging.getLogger(__name__)
 
 
 class SourcePoints(Protocol):
+    """Interface qui transforme une image en vecteur de points clés."""
     def points(self, image_bgr: np.ndarray) -> np.ndarray:
         """Vecteur brut (1662,) des points clés de l'image."""
 
 
 class PointsMediaPipe:
+    """Source de points clés basée sur MediaPipe."""
     def __init__(self, complexite: int = 0) -> None:
         from .keypoints import ExtracteurMediaPipe
 
         self._ext = ExtracteurMediaPipe(complexite)
 
     def points(self, image_bgr: np.ndarray) -> np.ndarray:
+        """Points clés bruts de l'image BGR."""
         import cv2
 
         return aplatir(self._ext.traiter(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)))
 
     def fermer(self) -> None:
+        """Libère MediaPipe."""
         self._ext.fermer()
 
 HISTORIQUE_HORODATAGES = 600  # images dont on garde l'horodatage (un geste dure bien moins)
 
 
 class Moteur:
+    """Chaîne de reconnaissance : points clés, segmentation du geste, reconnaissance, publication."""
     def __init__(
         self,
         source_points: SourcePoints,
@@ -63,6 +68,7 @@ class Moteur:
         self._horodatages: dict[int, float] = {}
 
     def traiter_image(self, numero: int, image_bgr: np.ndarray, horodatage: float | None = None) -> MessageMoteur | None:
+        """Traite une image ; renvoie un message quand un geste vient de se terminer et d'être reconnu, sinon None."""
         if horodatage is not None:
             self._horodatages[numero] = horodatage
             self._horodatages.pop(numero - HISTORIQUE_HORODATAGES, None)
@@ -76,6 +82,7 @@ class Moteur:
         return message
 
     def terminer(self) -> MessageMoteur | None:
+        """Reconnaît le geste encore en cours à la fin du flux, s'il y en a un."""
         segment = self.segmenteur.vider()
         return self._reconnaitre(segment) if segment else None
 
@@ -133,6 +140,7 @@ def _flux_zmq(endpoint: str):
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entrée du moteur : lit les images de l'acquisition, reconnaît les signes et les publie."""
     import cv2
 
     from .modele import charger_modele

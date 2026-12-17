@@ -10,6 +10,7 @@ from .errors import ConfigurationError
 
 @dataclass(frozen=True)
 class Vocabulaire:
+    """Liste ordonnée et sans doublon des signes reconnus."""
     signes: tuple[str, ...]
 
     def __post_init__(self) -> None:
@@ -20,6 +21,7 @@ class Vocabulaire:
 
     @classmethod
     def depuis_fichier(cls, chemin: Path | str) -> "Vocabulaire":
+        """Lit le vocabulaire depuis un fichier JSON ; lève ConfigurationError s'il est illisible."""
         try:
             donnees = json.loads(Path(chemin).read_text(encoding="utf-8"))
             signes = tuple(str(s) for s in donnees["signes"])
@@ -37,6 +39,7 @@ class Vocabulaire:
         return Vocabulaire((*self.signes, mot))
 
     def ecrire(self, chemin: Path | str) -> None:
+        """Écrit le vocabulaire dans un fichier JSON en gardant les autres clés."""
         chemin = Path(chemin)
         try:
             donnees = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
@@ -49,10 +52,12 @@ class Vocabulaire:
         return len(self.signes)
 
     def index(self, signe: str) -> int:
+        """Numéro de classe d'un signe ; lève ConfigurationError s'il est inconnu."""
         try:
             return self.signes.index(signe)
         except ValueError as e:
             raise ConfigurationError(f"Signe inconnu : {signe!r}") from e
 
     def etiquette(self, i: int) -> str:
+        """Signe correspondant à un numéro de classe."""
         return self.signes[i]

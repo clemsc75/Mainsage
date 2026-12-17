@@ -24,6 +24,7 @@ def nom_de_dossier(signe: str) -> str:
 
 
 class SessionEnregistrement:
+    """Session d'enregistrement d'un signeur : chemins des vidéos, compteurs et fichier de métadonnées (consentement écrit exigé)."""
     def __init__(
         self,
         racine: Path | str,
@@ -40,6 +41,7 @@ class SessionEnregistrement:
         self.signeur_id = signeur_id
 
     def prochain_chemin(self, signe: str) -> Path:
+        """Chemin libre du prochain clip du signe ; lève ConfigurationError si le signe est inconnu."""
         self.vocabulaire.index(signe)  # lève ConfigurationError si inconnu
         dossier = self.racine / "videos" / nom_de_dossier(signe)
         existants = list(dossier.glob(f"{self.signeur_id}_*.mp4")) if dossier.exists() else []
@@ -72,13 +74,16 @@ class SessionEnregistrement:
         return n
 
     def nombre_exemples(self, signe: str) -> int:
+        """Nombre d'exemples enregistrés pour ce signe, tous signeurs confondus."""
         return self.compteurs().get(signe, 0)
 
     def nombre_exemples_signeur(self, signe: str) -> int:
+        """Nombre d'exemples de ce signe pour le signeur de la session."""
         return sum(1 for m in self._lignes_meta() if m["signe"] == signe and m["signeur"] == self.signeur_id)
 
     def enregistrer_meta(self, signe: str, chemin: Path, nb_images: int, fps: float,
                          consigne: str | None = None) -> None:
+        """Ajoute au fichier de métadonnées la ligne décrivant un clip enregistré."""
         ligne = {
             "signe": signe,
             "signeur": self.signeur_id,

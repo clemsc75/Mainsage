@@ -34,6 +34,21 @@ uv pip install --python .venv/bin/python torch --index-url https://download.pyto
 .venv/bin/python -c "import torch; print(torch.cuda.is_available())"   # doit afficher True
 ```
 
+## Tests
+
+Un seul dossier, `engine/tests/`, un fichier par module (`test_<module>.py`). Commande unique, depuis `engine/` :
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+| Thème | Fichiers |
+|---|---|
+| Enregistreur guidé | `test_clip`, `test_consignes`, `test_enregistrement`, `test_guide`, `test_guide_manuel`, `test_guide_session`, `test_historique`, `test_reference`, `test_seance`, `test_seance_manuel`, `test_source_zmq`, `test_suppression` |
+| Points clés et segmentation | `test_keypoints`, `test_extraction_lot`, `test_pretraitement`, `test_segmentation` |
+| Données et entraînement | `test_base_signes`, `test_dataset`, `test_synthese`, `test_vocabulaire`, `test_modele` |
+| Moteur et sorties | `test_inference`, `test_moteur`, `test_publication`, `test_journal`, `test_debug` |
+
 ## 1. Enregistrer des exemples (MOT-05)
 
 ```bash
@@ -120,7 +135,7 @@ Faute de jeu de données LSF avec plusieurs signeurs, `lsf_engine.synthese` fabr
 - Choix et limites : voir [docs/signeurs-synthetiques.md](docs/signeurs-synthetiques.md).
   Avec un seul exemple public par signe, ce test doit venir de tes enregistrements : mesurer sur l'augmentation d'une vidéo d'entraînement serait trompeur.
 - Le programme utilise CUDA s'il est disponible et écrit `models/lsf-0.3.0.pt` et `lsf-0.3.0.mesures.json`.
-- Rapporter à Clément le top 1 / top 3 affiché à la fin ; copier le `.pt` sur le portable.
+- Rapporter à l'équipe le top 1 / top 3 affiché à la fin ; copier le `.pt` sur le portable.
 
 ## 4. Lancer le moteur et le déboguer (MOT-02 à MOT-04, MOT-06)
 

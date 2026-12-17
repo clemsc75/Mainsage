@@ -16,6 +16,7 @@ from .consignes import Consigne
 
 
 class Phase(Enum):
+    """Phases d'un exemple guidé : préparation, capture, pause, attente, relecture, terminé."""
     PREPARATION = "preparation"
     CAPTURE = "capture"
     PAUSE = "pause"
@@ -26,6 +27,7 @@ class Phase(Enum):
 
 @dataclass(frozen=True)
 class Etat:
+    """État du guide à un instant : phase, position, consigne, temps restant."""
     phase: Phase
     index: int
     total: int
@@ -36,6 +38,7 @@ class Etat:
 
 
 class Guide:
+    """Machine à états qui enchaîne les exemples d'un signe (préparation, capture, pause) selon le temps écoulé."""
     def __init__(self, signe: str, consignes: list[Consigne], preparation: float = 3.0,
                  duree: float = 3.0, pause: float = 1.0, manuel: bool = False) -> None:
         if duree <= 0 or preparation < 0 or pause < 0:
@@ -71,6 +74,7 @@ class Guide:
             self._phase = Phase.ATTENTE
 
     def avancer(self, maintenant: float) -> Etat:
+        """Fait avancer le guide à l'instant donné (secondes) et renvoie son état."""
         if self._debut_phase is None:
             self._debut_phase = maintenant
         debut_capture = fin_capture = False
