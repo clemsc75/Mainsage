@@ -85,7 +85,7 @@ class Settings:
             search_pulses=int(_nombre(env, "ACQ_SEARCH_PULSES", 3)),
             startup_grace=grace,
             lock_target=env.get("ACQ_LOCK_TARGET", "0") == "1",
-            tilt_enabled=env.get("ACQ_TILT_ENABLED", "0") in ("1", "true", "oui"),
+            tilt_enabled=env.get("ACQ_TILT_ENABLED", "1") in ("1", "true", "oui"),
             pid_pan=pid, pid_tilt=replace(pid, dead_zone=_nombre(env, "ACQ_TILT_DEAD_ZONE", 0.3)),
             onvif_host=env.get("ACQ_ONVIF_HOST"),
             onvif_port=int(_nombre(env, "ACQ_ONVIF_PORT", 8899)),
