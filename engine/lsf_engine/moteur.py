@@ -73,7 +73,8 @@ class Moteur:
             self._horodatages[numero] = horodatage
             self._horodatages.pop(numero - HISTORIQUE_HORODATAGES, None)
         points = self.source_points.points(image_bgr)
-        segment = self.segmenteur.pousser(numero, points)
+        hauteur, largeur = image_bgr.shape[:2]
+        segment = self.segmenteur.pousser(numero, points, ratio=largeur / hauteur)
         message = self._reconnaitre(segment) if segment else None
         self.publieur.publier(
             TrameDebug(numero, image_bgr, points, self.segmenteur.en_geste, self._dernieres_probas)
