@@ -86,7 +86,7 @@ class RtspSource(CameraSource):
         ok, image = self._cap.read()
         if not ok:
             return self._coupure("flux interrompu")
-        frame = Frame(image, self._index, time.monotonic())
+        frame = Frame(image, self._index, time.time())
         self._index += 1
         return frame
 
@@ -154,7 +154,7 @@ class FfmpegRtspSource(CameraSource):
         if len(octets) < largeur * hauteur * 3:
             return self._coupure()
         image = np.frombuffer(octets, np.uint8).reshape(hauteur, largeur, 3)
-        frame = Frame(image, self._index, time.monotonic())
+        frame = Frame(image, self._index, time.time())
         self._index += 1
         return frame
 
