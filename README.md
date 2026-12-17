@@ -1,7 +1,7 @@
 # Mainsage
 
 Traduction de la langue des signes française (LSF) en français écrit, en direct.
-Mini-projet de BTS CIEL 2e année, par Iuliana Pelipetcaia (interface web) et Clément Simonin (acquisition, moteur, backend).
+Mini-projet de BTS CIEL 2e année, par l'équipe (interface web, acquisition, moteur, backend).
 
 Le cahier des charges fait foi pour les exigences (ACQ, MOT, BCK, WEB) et le format JSON.
 

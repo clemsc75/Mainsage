@@ -28,6 +28,7 @@ MULTIPART_OVERHEAD = 64 * 1024
 
 def create_app(config: Config | None = None, clock: Callable[[], datetime] = utc_now,
                camera_probe: Callable[[], bool] | None = None) -> FastAPI:
+    """Crée l'application FastAPI : REST, WebSocket, base de données et service."""
     configurer_journal("backend")
     config = config or Config.from_env()
     engine = make_engine(config.db_url)

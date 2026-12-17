@@ -13,6 +13,19 @@ pytest --cov=app --cov=client_terminal
 
 Documentation OpenAPI : `/docs`, `/redoc`, `/openapi.json`. La base est créée et migrée au démarrage (`data/mainsage.db`, ignorée par Git). Nouvelle migration : `alembic revision --autogenerate -m "..."` (avec `-x`/`sqlalchemy.url` ou `MAINSAGE_DB_URL`).
 
+## Tests
+
+Dossier `backend/tests/`, commande unique : `pytest` (ajouter `--cov=app --cov=client_terminal` pour la couverture).
+
+| Fichier | Ce qu'il vérifie |
+|---|---|
+| `test_api.py` | Routes REST et WebSocket |
+| `test_contract.py` | Modèles identiques à ceux du faux serveur |
+| `test_camera.py` | Détection de la caméra via MediaMTX |
+| `test_journal.py` | Journaux structurés |
+| `test_migrations.py` | Migrations Alembic |
+| `test_client_terminal.py` | Client terminal |
+
 ## Contrat
 
 Identique au faux serveur (vérifié par `tests/test_contract.py`) : `GET /api/status`, `GET|PUT /api/settings`, `GET|PUT /api/source`, `POST /api/source/file`, `GET /api/sessions`, `GET /api/sessions/current`, `GET /api/sessions/{id}/recognitions`, `POST /api/recognitions`, WebSocket `/ws` (`status`, `translation`, `gesture_state`, plus `correction` et `sentence_final` pour le mode phrase à venir).
